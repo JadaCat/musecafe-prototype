@@ -31,12 +31,12 @@ import org.springframework.context.ConfigurableApplicationContext;
 class PersistenceAcrossRestartTest {
 
     private static ConfigurableApplicationContext start(Path dbFile) {
+        // Passed as command-line arguments: they override application.properties, whereas
+        // SpringApplicationBuilder.properties(...) only sets defaults that application.properties would override.
         return new SpringApplicationBuilder(MuseCafeApplication.class)
                 .web(WebApplicationType.NONE)
-                .properties(
-                        "spring.datasource.url=jdbc:h2:file:" + dbFile.toAbsolutePath() + ";LOCK_TIMEOUT=10000",
-                        "spring.h2.console.enabled=false")
-                .run();
+                .run("--spring.datasource.url=jdbc:h2:file:" + dbFile.toAbsolutePath() + ";LOCK_TIMEOUT=10000",
+                        "--spring.h2.console.enabled=false");
     }
 
     @Test
@@ -53,6 +53,10 @@ class PersistenceAcrossRestartTest {
         try (ConfigurableApplicationContext first = start(dbFile)) {
             TransactionManager tm = first.getBean(TransactionManager.class);
             assertTrue(tm instanceof JdbcTransactionManager, "the custom transaction manager is the one wired in");
+
+            String url = first.getEnvironment().getProperty("spring.datasource.url");
+            assertTrue(url != null && url.contains(dbFile.getFileName().toString()),
+                    "the test must use its own database file, not ./data: " + url);
 
             AccountService accounts = first.getBean(AccountService.class);
             accountId = accounts.registerCustomer(email, "Restart-Pass-1", "Ada", "Lovelace", "555-0142");

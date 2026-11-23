@@ -66,10 +66,35 @@ No existing constructor, method signature, interface or service class was change
 | `UserAccountReconstructionTest` | no | Reconstruction keeps id, timestamps, roles, status, hash; validation still applies |
 | `JdbcTransactionManagerTest` | no | Physical begin/commit/rollback, participant sharing, rollback-only, commit/rollback failures, cleanup, executor joining |
 | `JdbcUserAccountRepositoryTest` | yes | Round trip incl. nanosecond timestamps, hash-only storage, updates, finders, duplicate e-mail, commit vs rollback, isolation, `FOR UPDATE` wait-then-recount |
-| `AccountServicePersistenceTest` | yes | The unchanged `AccountServiceImpl` on the real repository: registration, rollback after a late failure, password change, login recording, last-administrator rule, 10 rounds of concurrent mutual revocation |
+| `AccountServicePersistenceTest` | yes | The unchanged `AccountServiceImpl` on the real repository: registration, rollback after a late failure, password change, login recording, last-administrator rule, 5 rounds of two administrators revoking each other with the race window forced open (`PausingRepository`) |
 | `PersistenceAcrossRestartTest` | yes (file) | Register through the Spring context, close it, start a new one on the same file: account, profile, UUIDs, timestamps and password all intact |
 
 `PersistenceAcrossRestartTest` writes its database to `target/restart-test-db/` (deleted by `mvn clean`), never to `./data`.
+
+## Verification record
+
+Run in the development sandbox (Java 21.0.13) against **H2 2.2.224 built from its official source tag**, the
+version Spring Boot 3.3.5 manages. Maven Central is not reachable there, so JUnit/Spring APIs were replaced by
+minimal stand-ins for these runs only (not part of the project).
+
+| Check | Result |
+|---|---|
+| All 107 main + 7 test sources compile, `-Xlint:all`, no warnings | pass |
+| `UserAccountReconstructionTest` (6), `JdbcTransactionManagerTest` (14) | 20 / 20 |
+| `JdbcUserAccountRepositoryTest` (11), `AccountServicePersistenceTest` (9) on real H2 | 20 / 20, stable over 4 runs |
+| Restart simulation: file database, schema re-run on second start, all objects rebuilt | pass (UUIDs, nanosecond timestamps, hash, profile intact) |
+| Mutation: physical commit removed | 4 transaction-manager tests fail |
+| Mutation: `FOR UPDATE` removed from `countActiveByRole` | lock-wait test fails |
+| Mutation: all row locking removed | lock-wait test and concurrent-revocation test fail ("both revocations succeeded") |
+| `PersistenceAcrossRestartTest`, `MuseCafeApplicationTests` (need the Spring Boot runtime) | **not run in the sandbox: run `mvn clean test`** |
+
+Defects found and fixed during verification (all in tests, none in the implementation):
+* The concurrency test seeded administrators that held only ADMINISTRATOR, so the separate "at least one role" rule
+  rejected both revocations before the last-administrator check: the test passed even with all locking removed.
+  Administrators are now seeded with a second role, and the test asserts that exactly one revocation succeeds.
+* `PersistenceAcrossRestartTest` set its database URL with `SpringApplicationBuilder.properties(...)`, which
+  `application.properties` overrides, so it would have used `./data`. It now passes command-line arguments and
+  asserts the URL it actually got.
 
 ## Still open (not in Milestone 1)
 

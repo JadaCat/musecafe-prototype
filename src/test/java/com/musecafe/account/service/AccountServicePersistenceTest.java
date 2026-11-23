@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.musecafe.account.model.UserAccount;
+import com.musecafe.account.repository.UserAccountRepository;
 import com.musecafe.account.repository.jdbc.JdbcUserAccountRepository;
 import com.musecafe.common.Role;
 import com.musecafe.common.ValidationException;
@@ -21,12 +22,14 @@ import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.BrokenBarrierException;
 import java.util.concurrent.Callable;
 import java.util.concurrent.CyclicBarrier;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
@@ -66,9 +69,15 @@ class AccountServicePersistenceTest {
         db.close();
     }
 
-    /** Creates an active administrator directly (bootstrap: the service requires an administrator to create staff). */
+    /**
+     * Creates an active administrator directly (bootstrap: the service requires an administrator to create staff).
+     * It also holds MANAGER, so revoking ADMINISTRATOR is never blocked by the separate "at least one role" rule and
+     * the last-administrator rule is what is actually tested.
+     */
     private UUID seedAdministrator(String email) {
-        return repository.save(new UserAccount(email, hasher.hash("admin-pw"), Role.ADMINISTRATOR)).getId();
+        UserAccount admin = new UserAccount(email, hasher.hash("admin-pw"), Role.ADMINISTRATOR);
+        admin.assignRole(Role.MANAGER);
+        return repository.save(admin).getId();
     }
 
     @Test
@@ -156,22 +165,73 @@ class AccountServicePersistenceTest {
     @Test
     void lastAdministratorCannotBeRevokedOrDeactivated() {
         UUID onlyAdmin = seedAdministrator("only@example.com");
-        assertThrows(ValidationException.class, () -> service.revokeRole(onlyAdmin, Role.ADMINISTRATOR, onlyAdmin));
-        assertThrows(ValidationException.class, () -> service.deactivateAccount(onlyAdmin, onlyAdmin));
+        ValidationException revoke = assertThrows(ValidationException.class,
+                () -> service.revokeRole(onlyAdmin, Role.ADMINISTRATOR, onlyAdmin));
+        assertTrue(revoke.getMessage().contains("active administrator"), revoke.getMessage());
+        ValidationException deactivate = assertThrows(ValidationException.class,
+                () -> service.deactivateAccount(onlyAdmin, onlyAdmin));
+        assertTrue(deactivate.getMessage().contains("active administrator"), deactivate.getMessage());
+
+        UUID secondAdmin = seedAdministrator("second@example.com");
+        service.revokeRole(onlyAdmin, Role.ADMINISTRATOR, secondAdmin);   // allowed once another admin exists
+        assertFalse(service.hasRole(onlyAdmin, Role.ADMINISTRATOR));
+        assertThrows(ValidationException.class, () -> service.deactivateAccount(secondAdmin, secondAdmin));
+        service.assignRole(onlyAdmin, Role.ADMINISTRATOR, secondAdmin);
         assertTrue(service.hasRole(onlyAdmin, Role.ADMINISTRATOR));
         assertTrue(service.isActiveAccount(onlyAdmin));
     }
 
     /**
-     * Two administrators revoke each other's administrator role at the same moment, repeatedly. Whatever the
-     * interleaving (one waits for the other's locks, or H2 aborts one as a deadlock victim), at least one active
-     * administrator must remain and the two revocations must never both succeed.
+     * Test decorator that widens the race window: after counting administrators, each caller waits (up to 1 s) for
+     * the other caller to have counted too. Without locking, both counts see "2" and both revocations succeed.
+     * With correct locking the second caller is blocked inside its own count, so the first one times out here,
+     * commits, and the second then counts the committed state.
+     */
+    static final class PausingRepository implements UserAccountRepository {
+        private final UserAccountRepository delegate;
+        volatile CyclicBarrier bothCounted = new CyclicBarrier(2);
+
+        PausingRepository(UserAccountRepository delegate) {
+            this.delegate = delegate;
+        }
+
+        @Override
+        public long countActiveByRole(Role role) {
+            long count = delegate.countActiveByRole(role);
+            try {
+                bothCounted.await(1, TimeUnit.SECONDS);
+            } catch (TimeoutException | BrokenBarrierException expectedWhenLocked) {
+                // The other transaction is waiting for our locks: proceed alone.
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
+            return count;
+        }
+
+        @Override public UserAccount save(UserAccount entity) { return delegate.save(entity); }
+        @Override public Optional<UserAccount> findById(UUID id) { return delegate.findById(id); }
+        @Override public List<UserAccount> findAll() { return delegate.findAll(); }
+        @Override public boolean existsById(UUID id) { return delegate.existsById(id); }
+        @Override public Optional<UserAccount> findByEmail(String email) { return delegate.findByEmail(email); }
+        @Override public Optional<UserAccount> findByCustomerId(UUID customerId) { return delegate.findByCustomerId(customerId); }
+        @Override public boolean existsByEmail(String email) { return delegate.existsByEmail(email); }
+    }
+
+    /**
+     * Two administrators revoke each other's administrator role at the same moment, repeatedly, with the race window
+     * forced open by {@link PausingRepository}. Whatever the interleaving (one waits for the other's locks, or H2
+     * aborts one as a deadlock victim), at least one active administrator must remain and the two revocations must
+     * never both succeed.
      */
     @Test
     void concurrentAdministratorRevocationsNeverRemoveTheLastAdministrator() throws Exception {
+        PausingRepository pausing = new PausingRepository(repository);
+        AccountServiceImpl racingService = new AccountServiceImpl(pausing, hasher,
+                new SessionManager(Duration.ofMinutes(30)), db.transactionManager(), audit);
         ExecutorService pool = Executors.newFixedThreadPool(2);
         try {
-            for (int round = 0; round < 10; round++) {
+            for (int round = 0; round < 5; round++) {
+                pausing.bothCounted = new CyclicBarrier(2);
                 UUID a = seedAdministrator("a" + round + "@example.com");
                 UUID b = seedAdministrator("b" + round + "@example.com");
                 // Keep the pair isolated: revoke every other administrator first.
@@ -182,14 +242,16 @@ class AccountServicePersistenceTest {
                     }
                 }
                 CyclicBarrier start = new CyclicBarrier(2);
-                Callable<Boolean> aRevokesB = () -> attempt(start, () -> service.revokeRole(b, Role.ADMINISTRATOR, a));
-                Callable<Boolean> bRevokesA = () -> attempt(start, () -> service.revokeRole(a, Role.ADMINISTRATOR, b));
+                Callable<Boolean> aRevokesB = () -> attempt(start, () -> racingService.revokeRole(b, Role.ADMINISTRATOR, a));
+                Callable<Boolean> bRevokesA = () -> attempt(start, () -> racingService.revokeRole(a, Role.ADMINISTRATOR, b));
                 Future<Boolean> first = pool.submit(aRevokesB);
                 Future<Boolean> second = pool.submit(bRevokesA);
                 boolean firstSucceeded = first.get(30, TimeUnit.SECONDS);
                 boolean secondSucceeded = second.get(30, TimeUnit.SECONDS);
 
                 assertFalse(firstSucceeded && secondSucceeded, "round " + round + ": both revocations succeeded");
+                assertTrue(firstSucceeded || secondSucceeded,
+                        "round " + round + ": one revocation should succeed (the race must reach the administrator check)");
                 assertTrue(repository.countActiveByRole(Role.ADMINISTRATOR) >= 1,
                         "round " + round + ": no active administrator left");
             }

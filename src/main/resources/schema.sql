@@ -15,7 +15,7 @@ CREATE TABLE IF NOT EXISTS USER_ACCOUNTS (
     CONSTRAINT CK_USER_ACCOUNTS_STATUS CHECK (STATUS IN ('ACTIVE', 'DEACTIVATED'))
 );
 
--- The profile identifier is the customerId used by other modules; one profile per account at most.
+-- The profile identifier is the customerId used by other modules. One profile per account at most.
 CREATE TABLE IF NOT EXISTS CUSTOMER_PROFILES (
     ID              UUID          NOT NULL,
     ACCOUNT_ID      UUID          NOT NULL,
