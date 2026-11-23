@@ -1,0 +1,212 @@
+package com.musecafe.account.service;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import com.musecafe.account.model.UserAccount;
+import com.musecafe.account.repository.jdbc.JdbcUserAccountRepository;
+import com.musecafe.common.Role;
+import com.musecafe.common.ValidationException;
+import com.musecafe.middleware.audit.AuditEntry;
+import com.musecafe.middleware.audit.AuditLogger;
+import com.musecafe.middleware.security.AuthenticatedPrincipal;
+import com.musecafe.middleware.security.DefaultPasswordHasher;
+import com.musecafe.middleware.security.SessionManager;
+import com.musecafe.support.TestDatabase;
+import java.time.Duration;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Optional;
+import java.util.Set;
+import java.util.UUID;
+import java.util.concurrent.Callable;
+import java.util.concurrent.CyclicBarrier;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.Test;
+
+/** The existing, unchanged {@link AccountServiceImpl} running on the real JDBC repository and transaction manager. */
+class AccountServicePersistenceTest {
+
+    /** Audit logger whose next record() call can be made to fail, to force a rollback after the writes. */
+    static final class SwitchableAuditLogger implements AuditLogger {
+        volatile boolean failNext;
+        final List<AuditEntry> entries = new ArrayList<>();
+
+        @Override
+        public synchronized void record(AuditEntry entry) {
+            if (failNext) {
+                failNext = false;
+                throw new IllegalStateException("audit store unavailable");
+            }
+            entries.add(entry);
+        }
+
+        @Override
+        public List<AuditEntry> findByTarget(String targetType, UUID targetId) {
+            return List.of();
+        }
+    }
+
+    private final TestDatabase db = new TestDatabase();
+    private final JdbcUserAccountRepository repository = new JdbcUserAccountRepository(db.executor());
+    private final DefaultPasswordHasher hasher = new DefaultPasswordHasher();
+    private final SwitchableAuditLogger audit = new SwitchableAuditLogger();
+    private final AccountServiceImpl service = new AccountServiceImpl(repository, hasher,
+            new SessionManager(Duration.ofMinutes(30)), db.transactionManager(), audit);
+
+    @AfterEach
+    void tearDown() {
+        db.transactionManager().rollbackActiveTransaction();
+        db.close();
+    }
+
+    /** Creates an active administrator directly (bootstrap: the service requires an administrator to create staff). */
+    private UUID seedAdministrator(String email) {
+        return repository.save(new UserAccount(email, hasher.hash("admin-pw"), Role.ADMINISTRATOR)).getId();
+    }
+
+    @Test
+    void registrationIsCommittedWithHashedPasswordAndProfile() {
+        UUID id = service.registerCustomer("New@Example.com", "pa55word", "Ann", "Lee", "555-0100");
+
+        AccountSummary summary = service.getAccountSummary(id);
+        assertEquals("new@example.com", summary.getEmail());
+        assertEquals("Ann Lee", summary.getDisplayName());
+        assertEquals(Set.of(Role.CUSTOMER), summary.getRoles());
+        assertTrue(summary.isCustomer());
+        assertTrue(service.isActiveCustomer(summary.getCustomerId()));
+        assertEquals(id, service.findAccountSummaryByCustomerId(summary.getCustomerId()).orElseThrow().getAccountId());
+
+        UserAccount stored = repository.findById(id).orElseThrow();
+        assertFalse(stored.getPasswordHashForPersistence().contains("pa55word"));
+        assertTrue(stored.matchesPassword("pa55word", hasher));
+        assertFalse(db.transactionManager().isTransactionActive(), "the service committed and unbound its transaction");
+    }
+
+    @Test
+    void duplicateRegistrationIsRejected() {
+        service.registerCustomer("dup@example.com", "pw", "Ann", "Lee", null);
+        assertThrows(ValidationException.class,
+                () -> service.registerCustomer("DUP@example.com", "pw", "Bob", "Ray", null));
+        assertEquals(1, repository.findAll().size());
+    }
+
+    @Test
+    void failureAfterTheInsertRollsBackTheRegistration() {
+        audit.failNext = true;                    // fails after account, roles and profile were written
+        assertThrows(IllegalStateException.class,
+                () -> service.registerCustomer("rollback@example.com", "pw", "Ann", "Lee", null));
+
+        assertFalse(repository.existsByEmail("rollback@example.com"), "account row rolled back");
+        assertTrue(repository.findAll().isEmpty(), "roles and profile rolled back with it");
+        assertFalse(db.transactionManager().isTransactionActive());
+    }
+
+    @Test
+    void failedProfileUpdateLeavesTheStoredProfileUnchanged() {
+        UUID id = service.registerCustomer("profile@example.com", "pw", "Ann", "Lee", "555-0100");
+        audit.failNext = true;
+        assertThrows(IllegalStateException.class, () -> service.updateCustomerProfile(id, "Changed", "Name", null));
+        assertEquals("Ann Lee", service.getAccountSummary(id).getDisplayName());
+
+        service.updateCustomerProfile(id, "Anna", "Leigh", "555-0199");
+        assertEquals("Anna Leigh", service.getAccountSummary(id).getDisplayName());
+    }
+
+    @Test
+    void passwordChangePersistsOnlyAHash() {
+        UUID id = service.registerCustomer("pw@example.com", "old-pass", "Ann", "Lee", null);
+        service.changePassword(id, "old-pass", "new-pass");
+        UserAccount stored = repository.findById(id).orElseThrow();
+        assertTrue(stored.matchesPassword("new-pass", hasher));
+        assertFalse(stored.matchesPassword("old-pass", hasher));
+        assertFalse(stored.getPasswordHashForPersistence().contains("new-pass"));
+    }
+
+    @Test
+    void credentialVerifierRecordsTheLoginPersistently() {
+        UUID id = service.registerCustomer("login@example.com", "pw", "Ann", "Lee", null);
+        AccountCredentialVerifier verifier = new AccountCredentialVerifier(repository, hasher);
+
+        Optional<AuthenticatedPrincipal> principal = verifier.verify("LOGIN@example.com", "pw");
+        assertTrue(principal.isPresent());
+        assertTrue(repository.findById(id).orElseThrow().getLastLoginAt() != null);
+        assertTrue(verifier.verify("login@example.com", "wrong").isEmpty());
+    }
+
+    @Test
+    void staffCreationAndRoleChangesUseStoredAdministratorState() {
+        UUID admin = seedAdministrator("admin@example.com");
+        UUID barista = service.createStaffAccount("barista@example.com", "pw", Role.BARISTA, admin);
+        service.assignRole(barista, Role.MANAGER, admin);
+        assertTrue(service.hasRole(barista, Role.MANAGER));
+        service.revokeRole(barista, Role.BARISTA, admin);
+        assertEquals(Set.of(Role.MANAGER), service.getAccountSummary(barista).getRoles());
+
+        assertThrows(RuntimeException.class, () -> service.assignRole(admin, Role.MANAGER, barista),
+                "a non-administrator cannot change roles");
+    }
+
+    @Test
+    void lastAdministratorCannotBeRevokedOrDeactivated() {
+        UUID onlyAdmin = seedAdministrator("only@example.com");
+        assertThrows(ValidationException.class, () -> service.revokeRole(onlyAdmin, Role.ADMINISTRATOR, onlyAdmin));
+        assertThrows(ValidationException.class, () -> service.deactivateAccount(onlyAdmin, onlyAdmin));
+        assertTrue(service.hasRole(onlyAdmin, Role.ADMINISTRATOR));
+        assertTrue(service.isActiveAccount(onlyAdmin));
+    }
+
+    /**
+     * Two administrators revoke each other's administrator role at the same moment, repeatedly. Whatever the
+     * interleaving (one waits for the other's locks, or H2 aborts one as a deadlock victim), at least one active
+     * administrator must remain and the two revocations must never both succeed.
+     */
+    @Test
+    void concurrentAdministratorRevocationsNeverRemoveTheLastAdministrator() throws Exception {
+        ExecutorService pool = Executors.newFixedThreadPool(2);
+        try {
+            for (int round = 0; round < 10; round++) {
+                UUID a = seedAdministrator("a" + round + "@example.com");
+                UUID b = seedAdministrator("b" + round + "@example.com");
+                // Keep the pair isolated: revoke every other administrator first.
+                for (UserAccount other : repository.findAll()) {
+                    if (!other.getId().equals(a) && !other.getId().equals(b) && other.hasRole(Role.ADMINISTRATOR)) {
+                        other.deactivate();
+                        repository.save(other);
+                    }
+                }
+                CyclicBarrier start = new CyclicBarrier(2);
+                Callable<Boolean> aRevokesB = () -> attempt(start, () -> service.revokeRole(b, Role.ADMINISTRATOR, a));
+                Callable<Boolean> bRevokesA = () -> attempt(start, () -> service.revokeRole(a, Role.ADMINISTRATOR, b));
+                Future<Boolean> first = pool.submit(aRevokesB);
+                Future<Boolean> second = pool.submit(bRevokesA);
+                boolean firstSucceeded = first.get(30, TimeUnit.SECONDS);
+                boolean secondSucceeded = second.get(30, TimeUnit.SECONDS);
+
+                assertFalse(firstSucceeded && secondSucceeded, "round " + round + ": both revocations succeeded");
+                assertTrue(repository.countActiveByRole(Role.ADMINISTRATOR) >= 1,
+                        "round " + round + ": no active administrator left");
+            }
+        } finally {
+            pool.shutdownNow();
+        }
+    }
+
+    private static boolean attempt(CyclicBarrier start, Runnable work) throws Exception {
+        start.await(10, TimeUnit.SECONDS);
+        try {
+            work.run();
+            return true;
+        } catch (RuntimeException expected) {
+            // ValidationException (last-administrator rule), AccessDeniedException (actor no longer an
+            // administrator) or PersistenceException (deadlock victim / lock timeout) are all safe outcomes.
+            return false;
+        }
+    }
+}
