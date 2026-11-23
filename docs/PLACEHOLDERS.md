@@ -1,14 +1,17 @@
 # Muse Café — Placeholder Register (structural implementation, v4.9)
 
+> **Milestone 1 update:** PH-01, PH-02, PH-03 and PH-09 are resolved, PH-08 is resolved for `UserAccountRepository`
+> only, and PH-11 no longer applies to account writes. See `MILESTONE-1-NOTES.md`.
+
 Every placeholder is marked `PLACEHOLDER` in the source. None of them is functionality that has been completed.
 IC1 = repository and persistence implementations are outside the structural phase (Decision 1).
 
 | ID | Type / member | Behaviour in the structural phase | Needed for full operation |
 |----|---------------|-----------------------------------|---------------------------|
-| PH-01 | `JdbcTransactionManager.begin` | Logical transaction and thread binding are created; no JDBC connection is opened | Bind a JDBC connection per logical transaction, `setAutoCommit(false)` |
-| PH-02 | `JdbcTransactionManager.commit` | Depth, rollback-only and binding rules (T1–T9) enforced; no physical commit | `Connection.commit()` at depth 0 |
-| PH-03 | `JdbcTransactionManager.rollback` / `rollbackActiveTransaction` | Status and binding updated; no physical rollback | `Connection.rollback()`; discard the connection if the outcome is unknown |
-| PH-04 | `DatabaseConnection.close` | No-op (no pooled resources are held) | Close the connection pool |
+| PH-01 | `JdbcTransactionManager.begin` | **RESOLVED in Milestone 1:** the owner binds one JDBC connection with `setAutoCommit(false)`; participants share it | — |
+| PH-02 | `JdbcTransactionManager.commit` | **RESOLVED in Milestone 1:** `Connection.commit()` at depth 0; a failed commit is rolled back and reported | — |
+| PH-03 | `JdbcTransactionManager.rollback` / `rollbackActiveTransaction` | **RESOLVED in Milestone 1:** `Connection.rollback()`; the connection is discarded and a `PersistenceException` thrown if the rollback fails | — |
+| PH-04 | `DatabaseConnection.close` | No-op. Since Milestone 1 the application passes in the Spring Boot pool, which Spring closes on shutdown | — (pool owned by Spring Boot) |
 | PH-05 | `DefaultAuditLogger.record` | Writes the entry to the JDK log; **not persisted** | Insert into the audit table |
 | PH-06 | `DefaultAuditLogger.findByTarget` | Throws `UnsupportedOperationException` | Query the audit table |
 | PH-07 | `EmailMessageService.send` | Logs the message and returns `false` (not delivered) | Mail transport |
@@ -22,8 +25,8 @@ IC1 = repository and persistence implementations are outside the structural phas
 
 | ID | Type / member | Behaviour in the structural phase | Needed for full operation |
 |----|---------------|-----------------------------------|---------------------------|
-| PH-08 | `UserAccountRepository`, `MenuCategoryRepository`, `MenuItemRepository`, `InventoryItemRepository`, `RecipeRepository`, `SupplierRepository`; from J3 also `PaymentRepository`, `LoyaltyAccountRepository`, `RewardRepository` | **Interfaces only (IC1).** No implementation is shipped, so `AccountServiceImpl`, `AccountCredentialVerifier`, `MenuServiceImpl`, `InventoryServiceImpl`, `PaymentServiceImpl` and `LoyaltyServiceImpl` cannot run in the application until one exists. Their logic was exercised only against in-memory test fakes that are not shipped. | JDBC repositories that meet the Javadoc contracts below |
-| PH-09 | `UserAccountRepository.countActiveByRole` | Contract only: must lock the counted administrator rows (`SELECT … FOR UPDATE`) inside the caller's transaction, so two concurrent revocations cannot both see a count of 2 | Locking query |
+| PH-08 | `UserAccountRepository` (**RESOLVED in Milestone 1:** `JdbcUserAccountRepository`), `MenuCategoryRepository`, `MenuItemRepository`, `InventoryItemRepository`, `RecipeRepository`, `SupplierRepository`; from J3 also `PaymentRepository`, `LoyaltyAccountRepository`, `RewardRepository` | **Interfaces only (IC1).** No implementation is shipped, so `AccountServiceImpl`, `AccountCredentialVerifier`, `MenuServiceImpl`, `InventoryServiceImpl`, `PaymentServiceImpl` and `LoyaltyServiceImpl` cannot run in the application until one exists. Their logic was exercised only against in-memory test fakes that are not shipped. | JDBC repositories that meet the Javadoc contracts below |
+| PH-09 | `UserAccountRepository.countActiveByRole` | **RESOLVED in Milestone 1:** `JdbcUserAccountRepository` locks the rows `FOR UPDATE` (id order) and then counts in a separate statement | — |
 | PH-10 | `InventoryItemRepository.findAllByIds` / `save` | Contract only: lock the rows in ID order (S4/S5), store new movements append-only, enforce a unique (item, reference) for consumptions and `quantity_on_hand >= 0` (S1–S6) | Locking query, append-only insert, constraints |
 | PH-11 | All-or-nothing writes (order-completion deduction, recipe replacement, role changes) | The service begins/commits/rolls back correctly and a failing joined line marks the owner rollback-only (tested). **Entities already changed in memory are not reverted**; only the physical rollback (PH-03) would discard them. | PH-01 to PH-03 plus a repository that reloads state per transaction |
 | PH-12 | `InventoryServiceImpl.getStockSummary` | Works over `findAll()` and filters movements in memory (risk K4; proposal P1 not approved) | Optional date-range query if P1 is approved later |

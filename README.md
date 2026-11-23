@@ -14,6 +14,23 @@ the cloud sandbox this project was built in, so the checks below (compile, test,
 `/health`, H2 init) have not yet been verified anywhere and need to be run here, on a
 machine with normal internet access.
 
+## Milestone 1 status (Phase 1 — database persistence)
+
+Accounts, customer profiles and roles are now stored in H2 through a plain-JDBC
+`JdbcUserAccountRepository`, and the custom `JdbcTransactionManager` really commits and rolls back.
+Details, design and test list: [`docs/MILESTONE-1-NOTES.md`](docs/MILESTONE-1-NOTES.md).
+
+Quick verification from the project root:
+
+```bash
+mvn clean test
+```
+
+Expected: `BUILD SUCCESS` with 6 test classes. `PersistenceAcrossRestartTest` registers an account,
+shuts the application down, starts it again on the same database file and checks the account is
+still there. Tables can be inspected in the H2 console (`/h2-console`, JDBC URL
+`jdbc:h2:file:./data/musecafedb`): `USER_ACCOUNTS`, `CUSTOMER_PROFILES`, `ACCOUNT_ROLES`.
+
 ## 1. Install or verify Java 21
 
 Check what you already have:
@@ -151,7 +168,8 @@ musecafe-prototype/
     │   ├── common/, middleware/, account/, menu/, inventory/, payment/, loyalty/
     │                                      Existing Java business logic, unmodified
     ├── main/resources/application.properties
-    └── test/java/com/musecafe/MuseCafeApplicationTests.java
+    ├── main/resources/schema.sql        Account tables (Milestone 1)
+    └── test/java/com/musecafe/          Context, transaction, repository, service and restart tests
 ```
 
 Git history is included (`.git/`) so the existing commit history (init → three scaffold
