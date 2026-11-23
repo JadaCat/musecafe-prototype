@@ -1,0 +1,66 @@
+# Muse Café — Placeholder Register (structural implementation, v4.9)
+
+Every placeholder is marked `PLACEHOLDER` in the source. None of them is functionality that has been completed.
+IC1 = repository and persistence implementations are outside the structural phase (Decision 1).
+
+| ID | Type / member | Behaviour in the structural phase | Needed for full operation |
+|----|---------------|-----------------------------------|---------------------------|
+| PH-01 | `JdbcTransactionManager.begin` | Logical transaction and thread binding are created; no JDBC connection is opened | Bind a JDBC connection per logical transaction, `setAutoCommit(false)` |
+| PH-02 | `JdbcTransactionManager.commit` | Depth, rollback-only and binding rules (T1–T9) enforced; no physical commit | `Connection.commit()` at depth 0 |
+| PH-03 | `JdbcTransactionManager.rollback` / `rollbackActiveTransaction` | Status and binding updated; no physical rollback | `Connection.rollback()`; discard the connection if the outcome is unknown |
+| PH-04 | `DatabaseConnection.close` | No-op (no pooled resources are held) | Close the connection pool |
+| PH-05 | `DefaultAuditLogger.record` | Writes the entry to the JDK log; **not persisted** | Insert into the audit table |
+| PH-06 | `DefaultAuditLogger.findByTarget` | Throws `UnsupportedOperationException` | Query the audit table |
+| PH-07 | `EmailMessageService.send` | Logs the message and returns `false` (not delivered) | Mail transport |
+
+## Not placeholders (complete for their approved scope)
+- `StubCardPaymentProcessor` — a simulated processor is the approved scope (no real gateway). Its idempotency records are in memory and are lost on restart.
+- `SessionManager` — in-memory sessions are the approved design (sessions are not shared between instances).
+- `DefaultPasswordHasher` — PBKDF2-HMAC-SHA256 from the JDK (the algorithm was left open in the UML).
+
+## Batch J2 — repository-dependent services (FC-01, FC-02, FC-05)
+
+| ID | Type / member | Behaviour in the structural phase | Needed for full operation |
+|----|---------------|-----------------------------------|---------------------------|
+| PH-08 | `UserAccountRepository`, `MenuCategoryRepository`, `MenuItemRepository`, `InventoryItemRepository`, `RecipeRepository`, `SupplierRepository`; from J3 also `PaymentRepository`, `LoyaltyAccountRepository`, `RewardRepository` | **Interfaces only (IC1).** No implementation is shipped, so `AccountServiceImpl`, `AccountCredentialVerifier`, `MenuServiceImpl`, `InventoryServiceImpl`, `PaymentServiceImpl` and `LoyaltyServiceImpl` cannot run in the application until one exists. Their logic was exercised only against in-memory test fakes that are not shipped. | JDBC repositories that meet the Javadoc contracts below |
+| PH-09 | `UserAccountRepository.countActiveByRole` | Contract only: must lock the counted administrator rows (`SELECT … FOR UPDATE`) inside the caller's transaction, so two concurrent revocations cannot both see a count of 2 | Locking query |
+| PH-10 | `InventoryItemRepository.findAllByIds` / `save` | Contract only: lock the rows in ID order (S4/S5), store new movements append-only, enforce a unique (item, reference) for consumptions and `quantity_on_hand >= 0` (S1–S6) | Locking query, append-only insert, constraints |
+| PH-11 | All-or-nothing writes (order-completion deduction, recipe replacement, role changes) | The service begins/commits/rolls back correctly and a failing joined line marks the owner rollback-only (tested). **Entities already changed in memory are not reverted**; only the physical rollback (PH-03) would discard them. | PH-01 to PH-03 plus a repository that reloads state per transaction |
+| PH-12 | `InventoryServiceImpl.getStockSummary` | Works over `findAll()` and filters movements in memory (risk K4; proposal P1 not approved) | Optional date-range query if P1 is approved later |
+| PH-13 | Low-stock alerts and session invalidation after commit | Implemented, but delivery goes through PH-07 (logs, returns `false`) | Mail transport |
+
+## Known limitations carried by J2 (not placeholders)
+- **L2:** low stock caused by order deductions is visible only by pulling `getLowStockItems()`; deductions never send messages (N1).
+- **L3:** the menu-item existence check for recipes is in `InventoryController` only (predicate wired to `MenuService.getMenuItemSummary`); internal callers of `defineRecipe` are not checked.
+- **Controller-only authorization:** menu and inventory administration roles are checked only in `MenuController` and `InventoryController`, because D0 has no menu → account or inventory → account edge. Account administration is re-checked in the service from stored state (D2).
+- **L10:** session invalidation runs after commit with one retry; a second failure is audited and the old sessions expire on their timeout.
+
+## Batch J3 — payment (FC-04) and loyalty (FC-08)
+
+| ID | Type / member | Behaviour in the structural phase | Needed for full operation |
+|----|---------------|-----------------------------------|---------------------------|
+| PH-14 | `PaymentRepository` contract | Contract only (Javadoc): `findById` locks the payment row; changes out of PENDING are conditional (`WHERE status = 'PENDING'`, "0 rows → reload"); partial unique indexes allow one open and one historically successful payment per payable; unique receipt number; refunds insert-if-absent and move to PROCESSED only from REQUESTED. The service performs the same checks logically (`ensureNoOpenOrSuccessfulPayment`, `belongsTo`, reload before recording the processor outcome), but **two concurrent requests can both pass them until the database enforces the constraints.** | Locking queries, conditional updates, partial unique indexes |
+| PH-15 | `PaymentServiceImpl.getRevenueSummary` | Gross uses `findCompletedBetween`; refunds by `processedAt` use `findAll()` and are filtered in memory | Optional refund date-range query |
+| PH-16 | `LoyaltyAccountRepository` contract | Contract only (Javadoc): `findByCustomerId` locks the account row; REDEEM insert conditional on the balance; unique EARN per reference; unique `reversed_transaction_id`; `redemption_seq` unique index for REDEEM. The ledger rules (one active redemption per reference, EARN idempotency, no overdraw) are enforced in `LoyaltyAccount` **for a single caller only**; concurrent protection needs the database. | Locking query, conditional insert, unique indexes |
+| PH-17 | `LoyaltyServiceImpl.getLoyaltySummary` | Reads all accounts with `findAll()` and filters ledger entries in memory | Optional date-range query |
+
+PH-11 (in-memory entities are not reverted by a logical rollback) and PH-13 (messages go through the logging-only mail service) also apply to J3. J3 sends no messages.
+
+## Logical behaviour vs database guarantees (R-J2-02)
+| Guarantee | Implemented and tested in Java (single caller, in memory) | Needs physical persistence (not operational) |
+|---|---|---|
+| Transaction joining, rollback-only, owner commit (T1–T9) | Yes (J1) | Physical commit/rollback (PH-01 to PH-03) |
+| No processor call inside a transaction | Yes: rejected if a transaction is active; verified by a test spy | — |
+| One open / one successful payment per payable | Checked before insert | Partial unique indexes (PH-14) |
+| Counter confirmation and processor outcome never overwrite a stored result | Reload and status check | Conditional update (PH-14) |
+| Refund total ≤ amount | Checked, including REQUESTED refunds | Row lock (PH-14) |
+| Processor idempotency by payment ID / refund ID | Yes, in the stub (in memory) | Real gateway idempotency keys |
+| One active redemption per order; EARN once per order; no overdraw | Yes, in `LoyaltyAccount` | Row lock, conditional REDEEM, unique indexes (PH-16) |
+| All-or-nothing across modules | Rollback-only signalling tested | Physical rollback; entities not reverted in memory (PH-11) |
+
+## Known limitations carried by J3 (not placeholders)
+- **OI-J3-01 (open issue for review):** `LoyaltyController` cannot map the session's account to a customer ID (its frozen constructor has no account service, and the session holds no customer ID). Customer self-service (enrol, balance, redeemable flags) is therefore staff-only. Fixing it needs an approved UML change: for example, inject `AccountService` into the controller, or add a customer ID to `Session` / `AuthenticatedPrincipal`.
+- **Unresolved card payments:** if the processor call fails or its outcome cannot be recorded, the payment stays PENDING. `PaymentProcessor` has no status query, so recovery is manual: a manager uses `findStalePendingCardPayments` and `resolvePendingCardPayment` with the outcome confirmed at the processor. The processor reference is written to the log when recording fails.
+- **Declined card refund:** the refund stays REQUESTED. The processor replays the same declined response for the same refund ID, so a manager rejects it and, if needed, requests a new refund.
+- **Rejection reasons** for refunds are kept only in the audit log (the UML `Refund` has no field for them).
+- **Payment and loyalty staff roles** are checked in the controllers (payment has no account dependency). Loyalty reward administration is also re-checked in the service from stored state.
