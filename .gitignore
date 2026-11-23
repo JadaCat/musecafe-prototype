@@ -1,0 +1,19 @@
+# Build output
+target/
+
+# IDE
+.idea/
+*.iml
+.vscode/
+.classpath
+.project
+.settings/
+
+# H2 file-backed database (local dev data; never committed)
+data/
+
+# OS
+.DS_Store
+
+# Logs
+*.log
