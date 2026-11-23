@@ -10,10 +10,12 @@ import java.util.EnumSet;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
+import java.util.UUID;
 
 /**
  * Login identity with roles; owns the optional {@link CustomerProfile} (UML D2).
- * The password hash has no getter: verification happens inside {@link #matchesPassword}.
+ * The password hash has no business getter: verification happens inside {@link #matchesPassword}; only the
+ * persistence mapping reads it, through {@link #getPasswordHashForPersistence()}.
  */
 public class UserAccount extends BaseEntity {
 
@@ -32,6 +34,51 @@ public class UserAccount extends BaseEntity {
         this.passwordHash = Objects.requireNonNull(passwordHash, "passwordHash");
         this.roles = EnumSet.of(Objects.requireNonNull(initialRole, "initialRole"));
         this.status = AccountStatus.ACTIVE;
+    }
+
+    /**
+     * Persistence reconstruction only (IC1): rebuilds a stored account with its stored identity, password hash,
+     * roles, status, last login and both timestamps. No timestamp is changed. A stored customer profile is attached
+     * afterwards with {@link #restoreCustomerProfile(CustomerProfile)}.
+     *
+     * @throws ValidationException if the email is blank or the role set is empty (an account keeps at least one role)
+     */
+    public UserAccount(UUID id, String email, String passwordHash, Set<Role> roles, AccountStatus status,
+                       LocalDateTime lastLoginAt, LocalDateTime createdAt, LocalDateTime updatedAt) {
+        super(id, createdAt, updatedAt);
+        if (email == null || email.isBlank()) {
+            throw new ValidationException("Email is required");
+        }
+        Objects.requireNonNull(roles, "roles");
+        if (roles.isEmpty()) {
+            throw new ValidationException("An account must keep at least one role");
+        }
+        this.email = email.trim().toLowerCase();
+        this.passwordHash = Objects.requireNonNull(passwordHash, "passwordHash");
+        this.roles = EnumSet.copyOf(roles);
+        this.status = Objects.requireNonNull(status, "status");
+        this.lastLoginAt = lastLoginAt;
+    }
+
+    /**
+     * Persistence reconstruction only (IC1): attaches a stored profile without changing {@code updatedAt}.
+     *
+     * @throws IllegalStateException if a profile is already attached
+     */
+    public void restoreCustomerProfile(CustomerProfile profile) {
+        Objects.requireNonNull(profile, "profile");
+        if (customerProfile != null) {
+            throw new IllegalStateException("Account already has a customer profile");
+        }
+        customerProfile = profile;
+    }
+
+    /**
+     * Persistence mapping only (IC1): the stored password HASH, so a repository can write it back.
+     * There is no plaintext password anywhere in this class; business code verifies with {@link #matchesPassword}.
+     */
+    public String getPasswordHashForPersistence() {
+        return passwordHash;
     }
 
     /** @throws IllegalStateException if a profile is already attached */

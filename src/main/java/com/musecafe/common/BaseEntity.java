@@ -26,6 +26,16 @@ public abstract class BaseEntity {
         this.updatedAt = createdAt;
     }
 
+    /**
+     * Rebuilds a stored entity with its exact identity and both audit timestamps (persistence mapping, IC1).
+     * Unlike {@link #BaseEntity(UUID, LocalDateTime)} the stored {@code updatedAt} is kept, not reset.
+     */
+    protected BaseEntity(UUID id, LocalDateTime createdAt, LocalDateTime updatedAt) {
+        this.id = Objects.requireNonNull(id, "id");
+        this.createdAt = Objects.requireNonNull(createdAt, "createdAt");
+        this.updatedAt = Objects.requireNonNull(updatedAt, "updatedAt");
+    }
+
     /** Called by subclasses after every state change. */
     protected void markUpdated() {
         this.updatedAt = LocalDateTime.now();
