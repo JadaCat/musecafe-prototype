@@ -6,9 +6,9 @@ Branch: `phase-2-backend`, created from `019f560` (the verified end of Milestone
 | Phase | Scope | Status |
 |---|---|---|
 | P1 | HTTP adapter and authentication | Done, approved |
-| P2 | Menu persistence | **Done**, awaiting approval |
+| P2 | Menu persistence | Done, approved |
 | P3 | Cart | Not started |
-| P4 | Payment persistence and deterministic payment simulation | Not started |
+| P4 | Payment persistence and deterministic payment simulation | **Done**, awaiting approval |
 | P5 | Orders and checkout | Not started |
 | P6 | Dashboard | Not started |
 | P7 | End-to-end journey tests and documentation | Not started |
@@ -61,6 +61,22 @@ Changed existing types (no existing signature changed):
   Milestone 1.
 * `MenuServiceImpl` (D3): private `inTransaction` also rolls back on `Error`.
 * `AccountCredentialVerifier` (D2): constant-work verification (see *Login timing* below); private field only.
+
+### P4 additions (for D4 payment / D1 / D0)
+
+| Type | Package | Kind | Relationships |
+|---|---|---|---|
+| `JdbcPaymentRepository` | `payment.repository.jdbc` | class, implements `PaymentRepository` | uses `TransactionalJdbcExecutor`; builds `CardPayment`, `CounterPayment`, `Refund`, `Receipt` |
+| `PaymentConflictException` | `payment.repository` | class, extends `IllegalStateException` | thrown by `JdbcPaymentRepository` |
+| `Payment.StoredState` | `payment.model` | record (nested) | parameter of the reconstruction constructors |
+| `CardTokens` | `middleware.payment` | final utility class | used by `PaymentServiceImpl` and `StubCardPaymentProcessor` |
+| `ProcessorUnavailableException` | `middleware.payment` | class, extends `RuntimeException` | thrown by `StubCardPaymentProcessor` |
+| `PaymentModuleConfiguration` | `config` | Spring configuration | wires `JdbcPaymentRepository`, `StubCardPaymentProcessor`, `PaymentServiceImpl` |
+
+Changed existing types (no existing signature changed): `Payment` (protected reconstruction constructor),
+`CardPayment`, `CounterPayment`, `Refund`, `Receipt` (one public reconstruction constructor each);
+`PaymentServiceImpl` (token validation via `CardTokens`; private `inTransaction` also rolls back on `Error`);
+`StubCardPaymentProcessor` (deterministic outcomes, card-number guard).
 
 ### Provisional additions for later phases (approved design, not yet implemented)
 
@@ -233,3 +249,101 @@ categories: a restart never duplicates it, existing data is never changed, and a
   operation deactivates a category today, so this cannot occur through the application.
 * Sample data is enabled by default in the main configuration (the prototype's demo database); a real deployment
   would set `musecafe.sample-data.enabled=false`.
+
+## P4 — Payment persistence
+
+### Schema (`schema.sql`, idempotent)
+
+**`PAYMENTS`** — one row per payment attempt, card and counter in one table (`METHOD_TYPE`), receipt included.
+
+| Column | Type | Notes |
+|---|---|---|
+| `ID` | UUID | primary key |
+| `PAYABLE_ID`, `PAYABLE_TYPE` | UUID, VARCHAR(30) | the order, reservation or event registration paid for (no foreign key: polymorphic) |
+| `METHOD_TYPE` | VARCHAR(10) | `CARD` or `COUNTER` |
+| `AMOUNT` | DECIMAL(10,2) | `> 0` |
+| `DESCRIPTION` | VARCHAR(500) | |
+| `STATUS`, `STATUS_REASON` | VARCHAR(20), VARCHAR(500) | `PENDING`, `COMPLETED`, `FAILED`, `VOIDED`, `PARTIALLY_REFUNDED`, `REFUNDED` |
+| `COMPLETED_AT` | TIMESTAMP(9) | historical success; set exactly when the status is COMPLETED, PARTIALLY_REFUNDED or REFUNDED (check constraint) |
+| `PROCESSOR_REFERENCE`, `PROCESSOR_MESSAGE` | VARCHAR | card payments |
+| `CONFIRMED_BY_ACCOUNT_ID`, `CONFIRMED_AT` | UUID, TIMESTAMP(9) | counter payments |
+| `RECEIPT_NUMBER`, `RECEIPT_ISSUED_AT` | VARCHAR(40), TIMESTAMP(9) | **unique**; only with `COMPLETED_AT` (check constraint). Receipt amount and method are the payment's own |
+| `CREATED_AT`, `UPDATED_AT` | TIMESTAMP(9) | |
+| `OPEN_PAYABLE_ID` | generated: `PAYABLE_ID` while `PENDING`, else NULL | **unique with `PAYABLE_TYPE`**: at most one open attempt per payable |
+| `SUCCESS_PAYABLE_ID` | generated: `PAYABLE_ID` once `COMPLETED_AT` is set, else NULL | **unique with `PAYABLE_TYPE`**: at most one historically successful payment per payable |
+
+H2 has no partial indexes; a unique constraint ignores NULLs, so the generated columns give the same guarantees as
+the partial unique indexes PH-14 asked for. Indexes: payable, `COMPLETED_AT`, (`STATUS`, `METHOD_TYPE`, `CREATED_AT`).
+
+**`REFUNDS`** — `ID`, `PAYMENT_ID` (foreign key), `AMOUNT` (`> 0`), `REASON`, `STATUS` (`REQUESTED`, `PROCESSED`,
+`REJECTED`), `REQUESTED_BY_ACCOUNT_ID`, `PROCESSED_BY_ACCOUNT_ID` and `PROCESSED_AT` (required unless REQUESTED,
+check constraint), `PROCESSOR_REFERENCE`, timestamps; indexed by `PAYMENT_ID`.
+
+### Concurrency and status safety (PH-14)
+
+* **Row lock.** `findById` inside a transaction is `SELECT … FOR UPDATE`; every service write loads through it, so
+  read-modify-save sequences on one payment run one after the other (two refund requests, a processor outcome and a
+  manual resolution, two manual resolutions).
+* **Conditional save.** `save` re-reads the stored status under the lock and accepts only lifecycle transitions
+  (PENDING → COMPLETED | FAILED | VOIDED; COMPLETED → PARTIALLY_REFUNDED → REFUNDED; or no change); the update is
+  `WHERE STATUS = <stored status>`. The success time and receipt number never change once stored. Refunds are
+  inserted if absent and move to PROCESSED or REJECTED only from REQUESTED (`WHERE STATUS = 'REQUESTED'`); a copy
+  that does not know a stored refund is stale. Any violation throws `PaymentConflictException` (409), nothing is
+  overwritten and the caller's transaction is rolled back.
+* **Uniqueness.** A second open or successful payment for a payable, or a duplicate receipt number, is rejected by
+  the database and reported as `PaymentConflictException`. This closes the race PH-14 described: two requests that
+  both pass the service's logical check can no longer both succeed.
+* **No processor call inside a transaction** (unchanged rule, now tested on every path): `processCardPayment` and
+  `processRefund` reject an active transaction, and the card flow is Tx-A (save PENDING, commit) → processor call
+  with no transaction → Tx-B (reload under lock, record the outcome only if still PENDING).
+
+### Payment simulation (`StubCardPaymentProcessor`, `CardTokens`)
+
+| Card token | Processor behaviour | Resulting payment |
+|---|---|---|
+| any valid token, for example `tok_visa` | approved, reference `STUB-AUTH-<uuid>` | `COMPLETED` with receipt `MC-yyyyMMdd-XXXXXXXX` |
+| `tok_decline` | declined | `FAILED` (a new attempt is allowed) |
+| `tok_error` | throws `ProcessorUnavailableException` (no answer); nothing stored, a retry fails the same way | `PENDING` (outcome unknown) until a manager uses `resolvePendingCardPayment` |
+
+* **Never a card number.** A token is 1–100 characters of `A–Z a–z 0–9 _ -`. `PaymentServiceImpl` rejects a missing
+  or malformed token, and any value containing 12 or more consecutive digits (spaces and dashes ignored), with a
+  400-style `ValidationException` **before** any payment is recorded, so the processor never receives one. The stub
+  also declines such a value without storing it (second line of defence). Messages never repeat the rejected value.
+* Idempotency per payment id (authorizations) and refund id (refunds) is unchanged: the same key with the same details
+  replays the stored answer.
+
+### Tests added (29)
+
+| Test | Tests | Covers |
+|---|---|---|
+| `payment.model.PaymentReconstructionTest` | 3 | card payment with refunds and receipt rebuilt exactly; counter confirmation; impossible stored states rejected |
+| `middleware.payment.StubCardPaymentProcessorTest` | 4 | approve / decline / error; replay by key; card numbers declined, not stored, not echoed; token rules |
+| `payment.repository.jdbc.JdbcPaymentRepositoryTest` | 8 | card and counter round trips (refunds, receipt, nanosecond timestamps); every finder; database uniqueness (open, successful, receipt); stale copies never overwrite; refund transitions; conflict rolls back the whole transaction; `FOR UPDATE` lock |
+| `payment.service.PaymentServicePersistenceTest` | 7 | approved, declined then retried, unknown then resolved; card numbers rejected before anything is recorded; processor never called inside a transaction (spy on every call); counter payments and refunds through REFUNDED; revenue; **`Error` regression** (failed before the fix) |
+| `payment.service.PaymentConcurrencyTest` | 4 | two simultaneous payments for one order → one payment, one processor call; two simultaneous resolutions → one applies; two simultaneous refunds → balance never exceeded; a manual resolution during the processor call is never overwritten |
+| `payment.PaymentIntegrationTest` (Spring) | 3 | wiring (JDBC repository, stub processor); deterministic outcomes persisted; card numbers rejected |
+
+Mutation checks (temporary edits, reverted): removing `UK_PAYMENTS_OPEN_PER_PAYABLE` makes the simultaneous-payment
+test fail (both attempts reach the processor); disabling the stale check makes the stale-copy test fail.
+
+### Verification
+
+| Check | Result |
+|---|---|
+| `mvn clean test`, Java 21.0.13 (local) | 126 run (97 + 29), 0 failures, 0 errors |
+| Concurrency and locking tests repeated | 5 consecutive runs, all passing |
+| Development database `./data/musecafedb` | SHA-256, size and modification time unchanged; with it absent, `./data` is not created |
+
+### Architectural notes
+
+* `PaymentController` is not wired or routed: its actions are staff-only and the journey reaches payments only
+  through checkout (P5).
+* The stub keeps its idempotency records in memory (approved scope): after a restart, a `PENDING` payment's
+  authorization cannot be replayed from the stub, which is why unknown outcomes are resolved manually.
+* An `Error` thrown by the processor itself (not a `RuntimeException`) still propagates from `processCardPayment`
+  after Tx-A committed, leaving the payment `PENDING` for manual resolution; no transaction is left open because the
+  call happens outside any transaction.
+* Revenue refunds still use `findAll()` and are filtered in memory (PH-15, unchanged).
+* P5 checkout must call `processCardPayment` outside its own order transaction (it rejects an active transaction) and
+  can rely on `findOpenPayment` / `findSuccessfulPayment` to recover after an interruption between the order commit
+  and the payment.
