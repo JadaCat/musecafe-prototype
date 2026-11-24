@@ -27,7 +27,8 @@ Serve the website **from the Spring Boot application itself**, so pages and `/ap
 **Client-side routing.** Spring Boot serves only files that exist: a client-side route such as `/menu` currently
 returns Spring's default 404 JSON (verified). Either use one HTML page per screen (`/menu.html`, …), hash routing
 (`/#/menu`), or add a small forwarding controller that returns `index.html` for non-`/api`, non-file paths when the
-website framework is chosen.
+website framework is chosen. **Decided in Milestone 3 F1: one HTML page per screen** (no forwarding controller);
+see [`FRONTEND-ARCHITECTURE.md`](FRONTEND-ARCHITECTURE.md).
 
 ## Screens and the endpoints behind them
 

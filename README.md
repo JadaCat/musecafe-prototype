@@ -2,8 +2,8 @@
 
 CEN 4021 Software Engineering II — Muse Café: Café and Creative Workspace Management System.
 
-A Spring Boot 3.3 / Java 21 backend built around the existing J1–J3 Java business logic, with H2 persistence and a
-JSON API for the customer journey:
+A Spring Boot 3.3 / Java 21 backend built around the existing J1–J3 Java business logic, with H2 persistence, a
+JSON API and a vanilla HTML/CSS/JavaScript website (served by the same application) for the customer journey:
 
 **Login → Dashboard → Menu → Cart → Checkout → Order Confirmation**
 
@@ -11,19 +11,23 @@ JSON API for the customer journey:
 |---|---|---|---|
 | Phase 0 | Maven / Spring Boot scaffold, `/health` | `main` | done |
 | Milestone 1 | Database persistence for accounts; physical JDBC transactions | `phase-1-database-persistence` | done |
-| Milestone 2 | Backend API for the customer journey (auth, menu, cart, payments, checkout, orders, dashboard) and end-to-end tests | `phase-2-backend` | done, awaiting review |
+| Milestone 2 | Backend API for the customer journey (auth, menu, cart, payments, checkout, orders, dashboard) and end-to-end tests | `phase-2-backend` | done |
+| Milestone 3 | Customer website: F1 architecture and design system | `phase-3-frontend` | F1 done, awaiting review |
 
 Notes per milestone: [`docs/MILESTONE-1-NOTES.md`](docs/MILESTONE-1-NOTES.md),
-[`docs/MILESTONE-2-NOTES.md`](docs/MILESTONE-2-NOTES.md).
+[`docs/MILESTONE-2-NOTES.md`](docs/MILESTONE-2-NOTES.md),
+[`docs/MILESTONE-3-NOTES.md`](docs/MILESTONE-3-NOTES.md).
 
 ## Documentation
 
 | Document | Contents |
 |---|---|
 | [`docs/API-REFERENCE.md`](docs/API-REFERENCE.md) | Every endpoint, authentication, request and response formats, errors, payment simulation |
+| [`docs/FRONTEND-ARCHITECTURE.md`](docs/FRONTEND-ARCHITECTURE.md) | The website: page-per-screen structure, API client, design system, tests |
 | [`docs/FRONTEND-INTEGRATION.md`](docs/FRONTEND-INTEGRATION.md) | How the website uses the API, same-origin deployment, readiness and open decisions |
 | [`docs/END-TO-END-TESTING.md`](docs/END-TO-END-TESTING.md) | The end-to-end tests, a manual journey with `curl`, recorded results |
 | [`docs/MILESTONE-2-NOTES.md`](docs/MILESTONE-2-NOTES.md) | Design, schema and verification per phase (P1–P7), new types for the UML update |
+| [`docs/MILESTONE-3-NOTES.md`](docs/MILESTONE-3-NOTES.md) | Website phases (F1–), verification and defects found |
 | [`docs/PLACEHOLDERS.md`](docs/PLACEHOLDERS.md) | What is still a placeholder or limitation |
 
 ## Quick start
@@ -54,9 +58,16 @@ export JAVA_HOME="$(/usr/libexec/java_home -v 21)"; export PATH="$JAVA_HOME/bin:
 mvn clean test
 ```
 
-Expected: `BUILD SUCCESS`, 206 tests in 41 test classes. Tests use private in-memory (or `target/`) H2 databases
-and **never** touch the development database in `./data`; CI fails if a test run creates it. GitHub Actions runs the
-same command on Java 21 for every push (`.github/workflows/ci.yml`).
+Expected: `BUILD SUCCESS`, 212 tests in 42 test classes. Tests use private in-memory (or `target/`) H2 databases
+and **never** touch the development database in `./data`; CI fails if a test run creates it.
+
+The website's JavaScript unit tests need only Node.js 18+ (no npm packages):
+
+```bash
+node --test src/test/js/*.test.mjs
+```
+
+GitHub Actions runs both on every push (`.github/workflows/ci.yml`).
 
 ### Run
 
@@ -82,6 +93,8 @@ Check that it is up:
 ```bash
 curl http://localhost:8080/health
 ```
+
+Open the website at `http://localhost:8080/`; the design-system reference is at `http://localhost:8080/styleguide.html`.
 
 The H2 console is at `http://localhost:8080/h2-console` (JDBC URL `jdbc:h2:file:./data/musecafedb`, user `sa`,
 empty password).
@@ -109,7 +122,7 @@ leaves the outcome unknown; card numbers are always rejected. A complete journey
 ```
 musecafe-prototype/
 ├── pom.xml                         Maven build (Spring Boot 3.3.5, Java 21)
-├── .github/workflows/ci.yml        mvn clean test on Java 21; fails if tests create ./data
+├── .github/workflows/ci.yml        Node frontend unit tests; mvn clean test on Java 21; fails if tests create ./data
 ├── docs/                           API reference, frontend integration, testing, milestone notes, placeholders
 ├── tools/                          UML-validation scripts (need the D0–D8 PlantUML sources, not in this repository)
 └── src/
@@ -123,5 +136,7 @@ musecafe-prototype/
     │   ├── common/ middleware/        Shared types; routing, security, transactions, payment processor, audit
     │   └── health/                    GET /health
     ├── main/resources/                application.properties, schema.sql (all tables, idempotent)
-    └── test/                          Unit, repository, service, concurrency, HTTP and end-to-end tests
+    │   └── static/                    The website: HTML pages, css/, js/ (ES modules), assets/
+    ├── test/java/                     Unit, repository, service, concurrency, HTTP, end-to-end and static-site tests
+    └── test/js/                       Node unit tests for the website's API client and helpers
 ```
