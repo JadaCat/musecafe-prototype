@@ -5,6 +5,7 @@ import com.musecafe.account.controller.AccountController;
 import com.musecafe.account.controller.AuthController;
 import com.musecafe.account.service.AccountService;
 import com.musecafe.cart.controller.CartController;
+import com.musecafe.dashboard.DashboardController;
 import com.musecafe.menu.controller.MenuController;
 import com.musecafe.order.controller.OrderController;
 import com.musecafe.middleware.routing.RequestRouter;
@@ -63,13 +64,16 @@ public class WebApiConfiguration {
     @Bean
     public ApiRoutes apiRoutes(RequestRouter requestRouter, AccountController accountController,
                                AuthController authController, MenuController menuController,
-                               CartController cartController, OrderController orderController) {
+                               CartController cartController, OrderController orderController,
+                               DashboardController dashboardController) {
         ApiRoutes routes = new ApiRoutes(requestRouter);
         // P1: Login phase of the customer journey.
         routes.register("POST", "/api/accounts", accountController, "register");
         routes.register("POST", "/api/auth/login", authController, "login");
         routes.register("POST", "/api/auth/logout", authController, "logout");
         routes.register("GET", "/api/me", authController, "me");
+        // P6: Dashboard (signed-in customers; account, cart and recent orders from the session's customer).
+        routes.register("GET", "/api/dashboard", dashboardController, "view");
         // P2: Menu phase (public).
         routes.register("GET", "/api/menu", menuController, "listMenu");
         // P3: Cart phase (signed-in customers; the customer is always taken from the session).

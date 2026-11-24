@@ -331,5 +331,8 @@ class OrderServicePersistenceTest {
         assertEquals(List.of(OrderStatus.AWAITING_PAYMENT, OrderStatus.PAID), list.stream().map(OrderView::status).toList());
         PaymentResult latest = fx.paymentService.getPaymentHistory(second.orderId(), PayableType.ORDER).get(0);
         assertEquals(latest.getPaymentId(), list.get(0).payment().paymentId());
+        assertEquals(List.of(second.orderId()),
+                orders.listRecentOrders(customer, 1).stream().map(OrderView::orderId).toList(), "the newest only");
+        assertThrows(ValidationException.class, () -> orders.listRecentOrders(customer, 0));
     }
 }

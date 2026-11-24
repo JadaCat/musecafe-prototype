@@ -208,8 +208,17 @@ public class OrderServiceImpl implements OrderService {
 
     @Override
     public List<OrderView> listOrders(UUID customerId) {
+        return listRecentOrders(customerId, Integer.MAX_VALUE);
+    }
+
+    @Override
+    public List<OrderView> listRecentOrders(UUID customerId, int limit) {
         Objects.requireNonNull(customerId, "customerId");
-        return orderRepository.findByCustomer(customerId).stream()
+        if (limit < 1) {
+            throw new ValidationException("limit must be at least 1");
+        }
+        return orderRepository.findByCustomer(customerId).stream()          // newest first
+                .limit(limit)
                 .map(order -> order.isPaid() ? order : reconcile(order.getId()))
                 .map(this::toView)
                 .toList();

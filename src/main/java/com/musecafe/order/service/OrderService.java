@@ -33,4 +33,12 @@ public interface OrderService {
 
     /** The customer's orders, newest first. */
     List<OrderView> listOrders(UUID customerId);
+
+    /**
+     * The customer's {@code limit} most recent orders, newest first, reconciled with their payments exactly as
+     * {@link #listOrders} does (only those orders are reconciled and read). Used by the dashboard (P6).
+     *
+     * @throws com.musecafe.common.ValidationException if {@code limit} is below 1
+     */
+    List<OrderView> listRecentOrders(UUID customerId, int limit);
 }
