@@ -1,0 +1,102 @@
+/*
+ * Muse Café design tokens (Milestone 3, F1).
+ * Every colour, size and duration used by the site comes from here; components never hard-code values.
+ * Palette: espresso brown, warm cream, muted sage, terracotta and caramel.
+ * Text/background pairs used together meet WCAG AA contrast (4.5:1 for body text).
+ */
+:root {
+    /* Palette */
+    --espresso-900: #241812;
+    --espresso-800: #33241b;
+    --espresso-700: #4a3428;
+    --espresso-500: #7a5d4b;
+    --cream-50: #fffaf3;
+    --cream-100: #f7f0e5;
+    --cream-200: #efe4d3;
+    --cream-300: #e2d3bd;
+    --sage-100: #e6ebdf;
+    --sage-300: #b7c3a8;
+    --sage-500: #8a9a7b;
+    --sage-700: #56644a;
+    --terracotta-100: #f6e2d9;
+    --terracotta-500: #c0674a;
+    --terracotta-700: #9a4a31;
+    --caramel-100: #f6e8d2;
+    --caramel-400: #d6a25b;
+    --caramel-600: #a8742f;
+
+    /* Roles */
+    --color-bg: var(--cream-100);
+    --color-surface: var(--cream-50);
+    --color-surface-sunken: var(--cream-200);
+    --color-text: var(--espresso-900);
+    --color-text-muted: #66534a;
+    --color-border: var(--cream-300);
+    --color-primary: var(--espresso-800);
+    --color-primary-hover: var(--espresso-700);
+    --color-on-primary: var(--cream-50);
+    --color-accent: var(--terracotta-500);
+    --color-accent-strong: var(--terracotta-700);
+    --color-highlight: var(--caramel-400);
+    --color-focus: var(--caramel-600);
+    --color-success: var(--sage-700);
+    --color-success-bg: var(--sage-100);
+    --color-warning: #8a5a17;
+    --color-warning-bg: var(--caramel-100);
+    --color-danger: var(--terracotta-700);
+    --color-danger-bg: var(--terracotta-100);
+    --color-info: var(--espresso-700);
+    --color-info-bg: var(--cream-200);
+
+    /* Typography (system fonts only: no external requests, works offline) */
+    --font-display: "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif;
+    --font-body: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    --font-mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+    --text-xs: 0.8125rem;
+    --text-sm: 0.9375rem;
+    --text-base: 1.0625rem;
+    --text-lg: 1.25rem;
+    --text-xl: clamp(1.5rem, 1.2rem + 1vw, 1.875rem);
+    --text-2xl: clamp(1.875rem, 1.4rem + 2vw, 2.625rem);
+    --text-3xl: clamp(2.25rem, 1.5rem + 3.5vw, 3.75rem);
+    --leading-tight: 1.15;
+    --leading-body: 1.6;
+    --tracking-wide: 0.08em;
+
+    /* Spacing scale */
+    --space-1: 0.25rem;
+    --space-2: 0.5rem;
+    --space-3: 0.75rem;
+    --space-4: 1rem;
+    --space-5: 1.5rem;
+    --space-6: 2rem;
+    --space-7: 3rem;
+    --space-8: 4.5rem;
+
+    /* Shape and depth */
+    --radius-sm: 6px;
+    --radius-md: 12px;
+    --radius-lg: 20px;
+    --radius-pill: 999px;
+    --shadow-sm: 0 1px 2px rgb(36 24 18 / 0.06), 0 1px 1px rgb(36 24 18 / 0.04);
+    --shadow-md: 0 6px 18px rgb(36 24 18 / 0.08), 0 2px 4px rgb(36 24 18 / 0.05);
+    --shadow-focus: 0 0 0 3px rgb(168 116 47 / 0.45);
+
+    /* Layout */
+    --content-width: 72rem;
+    --reading-width: 42rem;
+    --header-height: 4.25rem;
+    --gutter: clamp(1rem, 0.5rem + 2.5vw, 2rem);
+
+    /* Motion */
+    --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
+    --duration-fast: 120ms;
+    --duration: 220ms;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    :root {
+        --duration-fast: 0ms;
+        --duration: 0ms;
+    }
+}

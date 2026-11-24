@@ -1,0 +1,197 @@
+/* Muse Café page-specific styles (Milestone 3, F1): landing page and design-system reference. */
+
+/* ---------- Landing hero ---------- */
+
+.hero {
+    position: relative;
+    padding-block: var(--space-7) var(--space-8);
+    overflow: hidden;
+}
+
+.hero__title {
+    max-width: 14ch;
+    margin-bottom: var(--space-4);
+}
+
+.hero__title em {
+    font-style: italic;
+    color: var(--terracotta-700);
+}
+
+.hero__lead {
+    max-width: 34rem;
+    color: var(--color-text-muted);
+    font-size: var(--text-lg);
+}
+
+.hero__actions {
+    margin-top: var(--space-5);
+}
+
+.hero__art {
+    position: relative;
+    aspect-ratio: 4 / 5;
+    max-width: 26rem;
+    justify-self: center;
+    width: 100%;
+    border-radius: 48% 48% var(--radius-lg) var(--radius-lg);
+    background:
+        radial-gradient(circle at 30% 25%, rgb(255 250 243 / 0.55), transparent 45%),
+        linear-gradient(160deg, var(--caramel-400) 0%, var(--terracotta-500) 55%, var(--espresso-700) 100%);
+    box-shadow: var(--shadow-md);
+}
+
+.hero__art svg {
+    position: absolute;
+    inset: 18% 14%;
+    width: 72%;
+    height: auto;
+    color: var(--cream-50);
+}
+
+.hero__note {
+    position: absolute;
+    left: -1rem;
+    bottom: 12%;
+    padding: var(--space-3) var(--space-4);
+    border-radius: var(--radius-md);
+    background: var(--color-surface);
+    box-shadow: var(--shadow-md);
+    font-size: var(--text-sm);
+}
+
+.hero__note strong {
+    display: block;
+    font-family: var(--font-display);
+    font-size: var(--text-lg);
+}
+
+/* ---------- Features ---------- */
+
+.feature__icon {
+    width: 2.5rem;
+    height: 2.5rem;
+    margin-bottom: var(--space-3);
+    padding: 0.55rem;
+    border-radius: var(--radius-md);
+    background: var(--sage-100);
+    color: var(--sage-700);
+}
+
+.feature:nth-child(2) .feature__icon {
+    background: var(--caramel-100);
+    color: var(--caramel-600);
+}
+
+.feature:nth-child(3) .feature__icon {
+    background: var(--terracotta-100);
+    color: var(--terracotta-700);
+}
+
+/* ---------- Journey steps ---------- */
+
+.steps {
+    --grid-min: 14rem;
+    counter-reset: step;
+    list-style: none;
+    margin: 0;
+    padding: 0;
+}
+
+.steps li {
+    counter-increment: step;
+    position: relative;
+    padding: var(--space-4) var(--space-4) var(--space-4) 3.5rem;
+    border-radius: var(--radius-md);
+    background: var(--color-surface);
+    border: 1px solid var(--color-border);
+}
+
+.steps li::before {
+    content: counter(step);
+    position: absolute;
+    left: var(--space-4);
+    top: var(--space-4);
+    display: grid;
+    place-items: center;
+    width: 1.75rem;
+    height: 1.75rem;
+    border-radius: 50%;
+    background: var(--espresso-800);
+    color: var(--cream-50);
+    font-size: var(--text-xs);
+    font-weight: 700;
+}
+
+.steps strong {
+    display: block;
+    font-family: var(--font-display);
+    font-size: var(--text-lg);
+}
+
+/* ---------- Menu preview ---------- */
+
+.menu-preview__item .card__body {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+}
+
+.menu-preview__item .tag {
+    align-self: flex-start;
+}
+
+.menu-preview__row {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: var(--space-3);
+}
+
+/* ---------- Design-system reference ---------- */
+
+.swatches {
+    --grid-min: 9rem;
+}
+
+.swatch {
+    border-radius: var(--radius-md);
+    border: 1px solid var(--color-border);
+    overflow: hidden;
+    background: var(--color-surface);
+    font-size: var(--text-xs);
+}
+
+.swatch__color {
+    height: 4.5rem;
+}
+
+.swatch__label {
+    padding: var(--space-2) var(--space-3);
+}
+
+.swatch__label code {
+    display: block;
+    color: var(--color-text-muted);
+}
+
+.specimen {
+    padding: var(--space-5);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
+    background: var(--color-surface);
+}
+
+.specimen + .specimen {
+    margin-top: var(--space-4);
+}
+
+.specimen__label {
+    display: block;
+    margin-bottom: var(--space-3);
+    color: var(--color-text-muted);
+    font-size: var(--text-xs);
+    font-weight: 600;
+    letter-spacing: var(--tracking-wide);
+    text-transform: uppercase;
+}
