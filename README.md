@@ -9,10 +9,12 @@ adds only a Maven build, a Spring Boot entry point, an H2 database configuration
 `/health` liveness endpoint. **No business HTTP endpoints, persistence, or the Order/Cart
 module exist yet** — those are later phases per the approved development roadmap.
 
-This README exists because Maven Central (`repo.maven.apache.org`) is not reachable from
-the cloud sandbox this project was built in, so the checks below (compile, test, start,
-`/health`, H2 init) have not yet been verified anywhere and need to be run here, on a
-machine with normal internet access.
+The project was first built in a cloud sandbox without access to Maven Central, which is why
+this README walks through a local setup. Compilation and the full automated test suite
+(`mvn clean test`, Java 21) have since been verified: GitHub Actions runs them on every push
+(`.github/workflows/ci.yml`; results in [`docs/MILESTONE-1-NOTES.md`](docs/MILESTONE-1-NOTES.md)).
+Starting the application and the manual `/health` and H2 console checks below are still meant
+to be run on your own machine.
 
 ## Milestone 1 status (Phase 1 — database persistence)
 
@@ -26,7 +28,8 @@ Quick verification from the project root:
 mvn clean test
 ```
 
-Expected: `BUILD SUCCESS` with 6 test classes. `PersistenceAcrossRestartTest` registers an account,
+Expected: `BUILD SUCCESS` with 7 test classes. Tests run against private in-memory (or `target/`)
+H2 databases and never touch the development database in `./data`. `PersistenceAcrossRestartTest` registers an account,
 shuts the application down, starts it again on the same database file and checks the account is
 still there. Tables can be inspected in the H2 console (`/h2-console`, JDBC URL
 `jdbc:h2:file:./data/musecafedb`): `USER_ACCOUNTS`, `CUSTOMER_PROFILES`, `ACCOUNT_ROLES`.
