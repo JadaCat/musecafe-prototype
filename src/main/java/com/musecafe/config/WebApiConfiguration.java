@@ -1,0 +1,64 @@
+package com.musecafe.config;
+
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.musecafe.account.controller.AccountController;
+import com.musecafe.account.controller.AuthController;
+import com.musecafe.account.service.AccountService;
+import com.musecafe.middleware.routing.RequestRouter;
+import com.musecafe.middleware.security.AuthenticationManager;
+import com.musecafe.middleware.security.AuthorizationManager;
+import com.musecafe.middleware.transaction.JdbcTransactionManager;
+import com.musecafe.web.ApiRequestMapper;
+import com.musecafe.web.ApiRoutes;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+
+/**
+ * Milestone 2 (P1): wires the existing front controller ({@link RequestRouter}) and module controllers behind the
+ * Spring MVC adapter ({@code ApiGatewayController}), and registers the HTTP routes of the customer journey.
+ * <p>
+ * Only routes the customer journey needs are exposed. The other existing {@code AccountController} actions
+ * (profile, password, staff and role administration) stay unmapped until a phase needs them.
+ */
+@Configuration(proxyBeanMethods = false)
+public class WebApiConfiguration {
+
+    @Bean
+    public AuthorizationManager authorizationManager() {
+        return new AuthorizationManager();
+    }
+
+    @Bean
+    public RequestRouter requestRouter(JdbcTransactionManager museCafeTransactionManager) {
+        return new RequestRouter(museCafeTransactionManager);
+    }
+
+    @Bean
+    public ApiRequestMapper apiRequestMapper(ObjectMapper objectMapper) {
+        return new ApiRequestMapper(objectMapper);
+    }
+
+    @Bean
+    public AccountController accountController(AccountService accountService, AuthenticationManager authenticationManager,
+                                               AuthorizationManager authorizationManager) {
+        return new AccountController(accountService, authenticationManager, authorizationManager);
+    }
+
+    @Bean
+    public AuthController authController(AuthenticationManager authenticationManager,
+                                         AuthorizationManager authorizationManager, AccountService accountService) {
+        return new AuthController(authenticationManager, authorizationManager, accountService);
+    }
+
+    @Bean
+    public ApiRoutes apiRoutes(RequestRouter requestRouter, AccountController accountController,
+                               AuthController authController) {
+        ApiRoutes routes = new ApiRoutes(requestRouter);
+        // P1: Login phase of the customer journey.
+        routes.register("POST", "/api/accounts", accountController, "register");
+        routes.register("POST", "/api/auth/login", authController, "login");
+        routes.register("POST", "/api/auth/logout", authController, "logout");
+        routes.register("GET", "/api/me", authController, "me");
+        return routes;
+    }
+}
