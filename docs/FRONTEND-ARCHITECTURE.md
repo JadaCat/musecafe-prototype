@@ -12,7 +12,7 @@ integration rules: [`FRONTEND-INTEGRATION.md`](FRONTEND-INTEGRATION.md).
 | Landing page | `/` (`index.html`) | public | F1 (done) |
 | Login / registration | `/login.html?next=…` (`#register` opens registration) | public | F2 (done) |
 | Dashboard | `/dashboard.html` | signed in | F2 (done) |
-| Menu | `/menu.html` | public | F3 |
+| Menu | `/menu.html?category=<slug>` | public (adding to the cart needs a session) | F3 (done) |
 | Cart | `/cart.html` | signed in | F3 |
 | Checkout | `/checkout.html` | signed in | F4 |
 | Order confirmation | `/order.html?id=<orderId>` | signed in | F4 |
@@ -35,8 +35,9 @@ src/main/resources/static/
 ├── index.html                 Landing page (hero, features, live menu preview, how it works)
 ├── login.html                 Sign-in and registration forms (tabs), F2
 ├── dashboard.html             Customer dashboard, F2
-├── menu.html  cart.html  checkout.html  order.html  orders.html
-│                              Screen pages: real shell + auth guard, content placeholder until F3–F4
+├── menu.html                  Café menu with category filters and add to cart, F3
+├── cart.html  checkout.html  order.html  orders.html
+│                              Screen pages: real shell + auth guard, content placeholder until F4
 ├── styleguide.html            Palette, type and every component, for review
 ├── assets/logo.svg            Logo mark and favicon
 ├── css/
@@ -53,15 +54,18 @@ src/main/resources/static/
     ├── redirect.js            safeNext / loginUrl: same-site post-login redirects only (pure)
     ├── auth.js                Form validation, sign-in and register-then-sign-in flows, messages (pure)
     ├── dashboard-model.js     GET /api/dashboard → display values (pure)
+    ├── menu-model.js          GET /api/menu → categories, filter options, filtering (pure)
+    ├── cart-actions.js        Add to cart: availability, sign-in redirect, duplicate-click guard, errors (pure)
     ├── layout.js              Shared shell, the app-wide `api`/`client` instances, auth guard, 401 handling
     ├── ui/dom.js              h() element builder (text only, never innerHTML), icons
     ├── ui/components.js       button, withBusy, orderStatusBadge, paymentStatusBadge, notice, toast,
     │                          loading, skeletonCards, emptyState, errorState
-    └── pages/                 One module per page: home.js, login.js, dashboard.js, styleguide.js, placeholder.js
+    └── pages/                 One module per page: home.js, login.js, dashboard.js, menu.js, styleguide.js, placeholder.js
 
-src/test/js/                   Node unit tests (node --test): api, format-session, redirect, auth, dashboard-model
-src/test/browser/auth-dashboard.e2e.mjs
-                               Playwright browser test of the F2 flows (desktop + mobile), run against a live app
+src/test/js/                   Node unit tests (node --test): api, format-session, redirect, auth, dashboard-model,
+                               menu-model, cart-actions
+src/test/browser/              Playwright browser tests run against a live app: auth-dashboard.e2e.mjs (F2,
+                               desktop + mobile), menu.e2e.mjs (F3, desktop + tablet + mobile)
 src/test/java/…/web/StaticFrontendTest.java
                                Spring Boot serves every page; every href/src/@import/import resolves; API still answers
 ```
@@ -166,6 +170,52 @@ unreachable) and opens `/login.html?signedout=1`.
 * **States**: skeleton loading with a screen-reader status; error state with *Try again*; 403 (a staff account)
   explains that the dashboard is for customers; 401 goes to the login page with the session-expired notice.
 
+## Menu (F3)
+
+**Data.** `GET /api/menu` (public) returns `[{menuItemId, name, price, categoryName, orderable}]`, already ordered
+by category display order, category name, then item name. There is no description field and no separate category
+list, so `menu-model.js` derives the categories from `categoryName` in the order they first appear. An item without a
+category is grouped under "Other". Prices are formatted from the two-decimal string. **The endpoint returns only
+orderable items** (`MenuServiceImpl.listOrderableItems`), so every item from the live API is available; the page
+still honours `orderable: false` and marks an item unavailable when the cart API says so (409/404).
+
+**Layout.** Each category is a section (`<h2>` plus item count) with a responsive grid of cards: name, price, an
+"Available" / "Unavailable" badge and an *Add to cart* button. An unavailable card is muted, explains "Currently
+unavailable. Check back soon.", and its button is disabled and labelled *Unavailable*. Signed-out visitors see a
+hint to sign in or create an account; browsing needs no account.
+
+**Filtering.** A toolbar (`role="toolbar"`, labelled "Filter the menu by category") offers *All items* plus one
+toggle button per category, with item counts. Nothing is hard-coded: the buttons come from the data.
+* The selected button has `aria-pressed="true"` and the espresso fill.
+* The arrow keys, Home and End move between buttons (roving `tabindex`); Enter or Space selects; Tab leaves the
+  toolbar.
+* The page updates without reloading. The URL keeps the choice (`?category=bakery`, via `history.replaceState`) so
+  it survives a refresh and the sign-in round trip.
+* A visually hidden `role="status"` line announces "Showing 3 items in Bakery."
+* An unknown category in the URL shows "Nothing in this category right now" with *Show all items*.
+* On phones the toolbar is one horizontally scrolling row, sticky under the header; on wider screens it wraps.
+
+**Add to cart** (`cart-actions.js`, wired in `pages/menu.js`):
+
+| Situation | What happens |
+|---|---|
+| Unavailable item | Never sent to the API (the button is disabled; the action refuses it too) |
+| Signed out | Redirect to `/login.html?next=/menu.html?category=…#item-<menuItemId>`; after signing in the customer is back on the menu with the same filter, and the item is highlighted with its button focused. Nothing is added automatically. |
+| Signed in | `POST /api/cart/items {menuItemId, quantity: 1}`; the button shows "Adding…" (busy, disabled), then "Added ✓". A notice "<item> was added to your cart. You now have N items." appears with *View cart* (`/cart.html`). |
+| Repeated clicks while a request runs | Ignored: one request per item at a time (different items can be added at once) |
+| 401 (session expired) | Back to login with the same return destination and `expired=1` |
+| 409 / 404 | The card turns unavailable in place: "has just become unavailable" / "is no longer on the menu" |
+| 403 (staff account) | "Only customer accounts can add items to a cart." |
+| 400 (e.g. a line already holds 99) | The server's message |
+| Network / 5xx | "We couldn't reach Muse Café, so nothing was added…" / "Something went wrong, so <item> wasn't added…" |
+
+Results appear in one persistent `aria-live="polite"` region under the filters, so screen readers announce every
+outcome (the notice inside carries no second live role).
+
+**States.** The loading state is a spinner with "Loading the menu…" plus skeleton cards (`aria-busy`). An empty menu
+shows "The menu is being written", with no filters. A network failure shows "We couldn't reach Muse Café"; a server
+failure shows "The menu isn't available right now". Both offer *Try again*.
+
 ## Design system
 
 The look: a specialty café crossed with a creative studio, with a minimalist, editorial feel and warm colours.
@@ -210,9 +260,10 @@ Payment statuses (`PENDING`, `COMPLETED`, `FAILED`, `VOIDED`, `PARTIALLY_REFUNDE
 
 | What | How |
 |---|---|
-| API client, formatting, session, redirects, auth flows, dashboard model | `node --test src/test/js/*.test.mjs`: 55 tests, no dependencies (Node 18+) |
+| API client, formatting, session, redirects, auth flows, dashboard model, menu model, add to cart | `node --test src/test/js/*.test.mjs`: 77 tests, no dependencies (Node 18+) |
 | Served by Spring Boot; links resolve; forms and auth markers present; API unaffected | `StaticFrontendTest` in `mvn clean test` |
 | Real-browser flows (login, registration, dashboard, sign-out, expiry, redirects), desktop + mobile | `src/test/browser/auth-dashboard.e2e.mjs` (Playwright), against a running app on a throwaway database |
+| Menu, filters and add to cart in a real browser, desktop + tablet + mobile | `src/test/browser/menu.e2e.mjs` (Playwright), same set-up |
 
 CI runs the Node tests and `mvn clean test`. The browser test needs Playwright and Chromium, which CI does not
 install; run it locally:
@@ -223,6 +274,10 @@ java -jar target/musecafe-prototype-0.1.0-SNAPSHOT.jar --server.port=18080 --spr
 
 ```bash
 BASE_URL=http://localhost:18080 node src/test/browser/auth-dashboard.e2e.mjs
+```
+
+```bash
+BASE_URL=http://localhost:18080 node src/test/browser/menu.e2e.mjs
 ```
 
 To view the site locally, run the application (see the README) and open `http://localhost:8080/`.

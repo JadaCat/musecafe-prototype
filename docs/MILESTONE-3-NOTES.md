@@ -156,3 +156,97 @@ The browser test covers, at both sizes:
   on the next real request. The F3–F4 screens will all make calls.
 * A staff account can sign in, but the dashboard answers 403. The page explains this; there are no staff screens yet.
 * The browser test is run locally against a live app; CI runs the Node and Java tests (it has no browser).
+
+## F3 — Interactive café menu
+
+Starts from `f248d8f` (F2, approved). Details: *Menu* in [`FRONTEND-ARCHITECTURE.md`](FRONTEND-ARCHITECTURE.md).
+
+**Scope delivered.**
+
+* `menu.html` (public): every item from `GET /api/menu`, grouped by category in API order, on responsive cards
+  showing name, price and availability.
+* Category filtering:
+  * an accessible toolbar with *All items* plus one button per category, none hard-coded
+  * arrow keys, Home and End to move; `aria-pressed` for the selection
+  * the choice kept in the URL, and changes announced to screen readers
+* Add to cart:
+  * signed-out visitors go to the login page and return to the menu, on the same filter and item
+  * `POST /api/cart/items` with a live-region notification and *View cart*
+  * one request at a time per item
+  * a 401, 403, 400, 404, 409, network failure or server error each has its own message
+* Unavailable items are muted and explained; their buttons are disabled and they are never sent to the API.
+* Loading, empty-menu, empty-category, network-error and server-error states, with *Try again* on the errors.
+
+**Not in scope (by instruction).** The cart page, checkout and order confirmation (F4).
+
+**API contract confirmed in the code.** `MenuController.listMenu` → `MenuService.listOrderableItems()` →
+`MenuItemSummary(menuItemId, name, price, categoryName, orderable)`; the items are only those from
+`MenuItemRepository.findOrderable()`. So:
+
+* **there is no item description**: the sample data has descriptions, but the API does not return them;
+* **no separate category list**: categories come from `categoryName`;
+* **`orderable` is always `true` from the live endpoint.** The sample "Pumpkin Spice Latte" (unavailable) is never
+  returned.
+
+The page supports unavailable items fully: from `orderable: false`, and when adding fails with 409 or 404 because an
+item went off the menu after the page loaded. Showing currently unavailable items from the live API would need the
+backend to return them; that is a product decision, not an integration blocker, so the backend was not changed.
+
+Adding to a cart line that already holds 99 is refused by the server with 400 "A cart line can hold at most 99 …",
+which the page shows as sent.
+
+**Backend.** No Java production code, configuration or schema changed.
+
+### Verification
+
+| Check | Result |
+|---|---|
+| `mvn clean test` (Java 21) | 215 tests in 42 classes, 0 failures/errors/skips (214 after F2 + 1 in `StaticFrontendTest`) |
+| `node --test src/test/js/*.test.mjs` | 77/77 (F2's 55 + menu model 11, add to cart 11) |
+| `menu.e2e.mjs`, Chromium, desktop 1280×900, tablet 768×1024, iPhone 13 | 131/131 checks, against the packaged jar on a throwaway database |
+| `auth-dashboard.e2e.mjs` rerun on the F3 build | 100/100 |
+| Development database | `data/musecafedb.mv.db` checksum and timestamp unchanged |
+
+The menu browser test covers, at each size:
+
+* **Public menu:** public access; all 12 live items, in 4 category sections in API order; filter labels match the
+  API's categories; cards show name, `$`-price and "Available"; signed-out hint.
+* **Filtering:**
+  * shows only the chosen category, without reloading;
+  * `aria-pressed` indicates the selection; the URL keeps `?category=`; the change is announced;
+  * arrow keys, Home, End, Enter and Space work, with a visible focus ring and one filter in the Tab order;
+  * a deep link opens filtered; an unknown category shows the empty-category state, and *Show all items*
+    recovers.
+* **Signed-out add:** goes to login with `next=/menu.html?category=…#item-<id>` and makes no API call; after
+  signing in the customer is back on that URL, with the item highlighted and its button focused.
+* **Signed-in add:**
+  * the notice names the item and the cart size ("You now have 1 item"), with *View cart* → `/cart.html`;
+  * the result is in a polite live region;
+  * `GET /api/cart` confirms quantity 1.
+* **Duplicate clicks:** repeated clicks during a slow request send exactly one request, with the button busy.
+* **409 race:** the card turns unavailable with an explanation.
+* **Unavailable items (mocked `orderable:false`):** shown clearly; the button is disabled and described by the
+  explanation; no API call is made.
+* **States:** loading indicator with `aria-busy`. A network failure and a server failure each show their own error
+  state, and *Try again* recovers. An empty menu shows its empty state with no filters.
+* **Layout and hygiene:** no horizontal overflow, signed out or in. On mobile the filter bar is one 69 px row, and
+  keyboard focus scrolls the last filter into view. No JavaScript errors.
+
+### Issues found and fixed during F3
+
+1. **The mobile filter bar wrapped to three rows** and covered much of the screen under the sticky header. It is
+   now one horizontally scrolling row on phones (found in the screenshots).
+2. **That change briefly caused horizontal page overflow on mobile (715 px wide).** The visually hidden " items"
+   text in each filter is absolutely positioned and escaped the scrolling row. Fixed with `position: relative` on
+   the filter buttons, and the browser test now asserts one row and no overflow.
+3. **A category label in each card footer repeated the section heading** and squeezed "Add to cart" onto two lines
+   for long category names. The label was removed and buttons no longer wrap.
+4. **The line-through on unavailable prices could read as a discount.** It was removed; the muted style, badge and
+   note make the state clear.
+
+### Known limitations (not blocking)
+
+* The live menu never contains unavailable items (backend filter, see above). That path is tested with mocked
+  responses and the real 409 behaviour.
+* The API has no item descriptions or images, so the cards show name, price and availability only.
+* The browser tests are run locally against a live app; CI runs the Node and Java tests.
