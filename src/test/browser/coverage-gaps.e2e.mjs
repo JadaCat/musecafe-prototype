@@ -5,8 +5,11 @@
  *  TC-19  Unavailable menu items: an item made unavailable in the throwaway database disappears from the menu
  *         (the API lists orderable items only); adding an item that became unavailable after the page loaded is
  *         refused by the server (409) and the card turns unavailable; nothing reaches the cart.
- *  TC-06  The 99-unit maximum through the website: typing 99 is accepted, + is disabled at 99, typing 100 is refused
- *         without a request, and adding one more from the menu is refused by the server (400).
+ *  TC-06  The 99-unit maximum through the website, with regression checks for defect DEF-T2-01: typing 99 and Enter
+ *         disables +; + at 99 sends nothing; − re-enables +; repeated Enter sends one update; rapid typed and
+ *         clicked changes leave every control matching the server; keyboard + and − work; typing 100 is refused
+ *         without a request; the server refuses a 100th unit from the menu (400); + stays disabled on an unavailable
+ *         line after a typed change.
  *  TC-14  The dashboard shows the five most recent orders when more exist; order history shows all of them.
  *  TC-01  Observation (records current behaviour, not a requirement): the API accepts a 1-character password and a
  *         malformed e-mail, which only the website refuses.
@@ -103,47 +106,134 @@ async function run(label, contextOptions) {
         setAvailable(coldBrew.name, true);
     }
 
-    // ---------- TC-06: the 99-unit maximum through the website ----------
+    // ---------- TC-06: the 99-unit maximum through the website (with DEF-T2-01 regression checks) ----------
     await api(page, (api, id) => api.addToCart(id, 1), espresso.menuItemId);
     await page.goto(`${BASE}/cart.html`, { waitUntil: "networkidle" });
     const qty = page.getByRole("textbox", { name: `Quantity of ${espresso.name}` });
+    const plus = page.getByRole("button", { name: `Increase quantity of ${espresso.name}` });
+    // The − button (named "Decrease quantity of …", or "Remove … (quantity 1)" at quantity 1).
+    const minus = page.locator('.quantity [aria-label^="Decrease quantity"], .quantity [aria-label^="Remove"]');
+    let mutations = 0;
+    page.on("request", (r) => { if (r.method() !== "GET" && r.url().includes("/api/cart")) mutations++; });
+    // Waits for the server-confirmed re-render (the typed text is in the field before the server answers).
+    const confirmed = (n) => page.waitForFunction((n) => document.querySelector("#cart-status")?.textContent.includes(`quantity updated to ${n}`) &&
+        !document.getElementById("cart").hasAttribute("aria-busy"), n);
+    const settle = () => page.waitForFunction(() => !document.getElementById("cart").hasAttribute("aria-busy")).then(() => page.waitForTimeout(250));
+    /** Every control must match the server's line: + disabled exactly at 99 (or unavailable), − enabled above 0. */
+    const controlsMatchServer = async () => {
+        const server = (await api(page, (api) => api.cart())).items[0];
+        const ui = await page.evaluate(() => ({
+            qty: document.querySelector(".quantity__input").value,
+            plus: document.querySelector('[aria-label^="Increase quantity"]').disabled,
+            minus: document.querySelector('.quantity [aria-label^="Decrease quantity"], .quantity [aria-label^="Remove"]').disabled,
+            remove: document.querySelector(".cart-line__remove").disabled,
+            readOnly: document.querySelector(".quantity__input").readOnly,
+            busy: document.getElementById("cart").hasAttribute("aria-busy"),
+        }));
+        const ok = ui.qty === String(server.quantity) && ui.plus === (server.quantity >= 99 || !server.orderable) && ui.minus === false &&
+            ui.remove === false && ui.readOnly === false && ui.busy === false;
+        return { ok, detail: `server ${server.quantity}, field ${ui.qty}, + ${ui.plus ? "disabled" : "enabled"}` };
+    };
+
+    // 1. Typing 99 and pressing Enter disables + (DEF-T2-01: it used to stay enabled).
+    mutations = 0;
     await qty.fill("99");
     await qty.press("Enter");
-    // Wait for the server-confirmed re-render (the typed "99" is in the field before the server answers).
-    await page.waitForFunction(() => document.querySelector("#cart-status")?.textContent.includes("quantity updated to 99"));
+    await confirmed(99);
+    await page.waitForTimeout(250); // give a late duplicate "change" cycle time to act, as it did before the fix
     const at99 = await api(page, (api) => api.cart());
-    const plus = page.getByRole("button", { name: `Increase quantity of ${espresso.name}` });
-    check(`TC-06 ${label}: typing 99 (the maximum) is accepted by the server`, at99.items[0].quantity === 99 && (await page.textContent('[data-field="item-count"]')) === "99 items");
-    // Known defect DEF-T2-01 (reported, not fixed in T2): after a typed update the + button is left enabled.
-    check(`TC-06 ${label}: + is disabled at 99 after typing 99 [DEF-T2-01]`, await plus.isDisabled());
+    check(`TC-06 ${label}: typing 99 (the maximum) is accepted by the server with one request`,
+        at99.items[0].quantity === 99 && mutations === 1 && (await page.textContent('[data-field="item-count"]')) === "99 items", `${mutations} request(s)`);
+    check(`TC-06 ${label}: + is disabled at 99 after typing 99 [DEF-T2-01 regression]`, await plus.isDisabled());
     await shot(page, `TC-06-cart-at-99-${label}`);
-    let pressRequests = 0;
-    const countPress = (r) => { if (r.method() !== "GET" && r.url().includes("/api/cart")) pressRequests++; };
-    page.on("request", countPress);
-    if (!(await plus.isDisabled())) await plus.click();
-    page.off("request", countPress);
-    check(`TC-06 ${label}: pressing + at 99 sends nothing and the limit holds`,
-        pressRequests === 0 && (await api(page, (api) => api.cart())).items[0].quantity === 99 &&
-        ((await plus.isDisabled()) || /at most 99/.test(await page.textContent(".cart-line__error"))));
-    // The same limit reached with the + button (no typing): the re-rendered + is disabled.
-    await api(page, (api, id) => api.setCartQuantity(id, 98), espresso.menuItemId);
-    await page.reload({ waitUntil: "networkidle" });
-    await page.getByRole("button", { name: `Increase quantity of ${espresso.name}` }).click();
-    await page.waitForFunction(() => document.querySelector("#cart-status")?.textContent.includes("quantity updated to 99"));
-    check(`TC-06 ${label}: reaching 99 with the + button disables +`, await page.getByRole("button", { name: `Increase quantity of ${espresso.name}` }).isDisabled());
-    let sent = 0;
-    const count = (r) => { if (r.method() !== "GET" && r.url().includes("/api/cart")) sent++; };
-    page.on("request", count);
+
+    // 2. Clicking + at 99 does not submit another request.
+    mutations = 0;
+    await plus.click({ force: true, timeout: 1000 }).catch(() => {});
+    await plus.dispatchEvent("click").catch(() => {});
+    await page.waitForTimeout(300);
+    check(`TC-06 ${label}: clicking + at 99 submits no request and the quantity stays 99`,
+        mutations === 0 && (await api(page, (api) => api.cart())).items[0].quantity === 99);
+
+    // 3. Decreasing the quantity enables + again.
+    await minus.click();
+    await confirmed(98);
+    check(`TC-06 ${label}: decreasing to 98 enables + again`, !(await plus.isDisabled()) && (await qty.inputValue()) === "98");
+    await plus.click();
+    await confirmed(99);
+    check(`TC-06 ${label}: reaching 99 with the + button disables + again`, await plus.isDisabled());
+
+    // 4. Repeated Enter presses do not cause duplicate updates.
+    mutations = 0;
+    await qty.fill("50");
+    await qty.press("Enter");
+    await qty.press("Enter").catch(() => {});
+    await qty.press("Enter").catch(() => {});
+    await confirmed(50);
+    await page.waitForTimeout(250);
+    const afterRepeat = mutations;
+    await qty.press("Enter").catch(() => {}); // the same value again once settled: nothing to send
+    await page.waitForTimeout(300);
+    check(`TC-06 ${label}: pressing Enter repeatedly sends one update; Enter on the confirmed value sends none`,
+        afterRepeat === 1 && mutations === 1 && (await api(page, (api) => api.cart())).items[0].quantity === 50, `${afterRepeat} then ${mutations} request(s)`);
+
+    // 5. Rapid quantity changes leave the controls in the correct state.
+    mutations = 0;
+    await qty.fill("97");
+    await qty.press("Enter");
+    for (let n = 0; n < 4; n++) await plus.click({ force: true, timeout: 300 }).catch(() => {});
+    await settle();
+    const rapid1 = await controlsMatchServer();
+    await qty.fill("99");
+    await qty.press("Enter");
+    await minus.click({ force: true, timeout: 300 }).catch(() => {});
+    await qty.press("Enter").catch(() => {});
+    await settle();
+    const rapid2 = await controlsMatchServer();
+    // Drive it to 99 deliberately, then check the final state once more.
+    await qty.fill("99");
+    await qty.press("Enter");
+    await settle();
+    const rapid3 = await controlsMatchServer();
+    check(`TC-06 ${label}: after rapid typed and clicked changes every control matches the server (no stale enabled/disabled state)`,
+        rapid1.ok && rapid2.ok && rapid3.ok && (await api(page, (api) => api.cart())).items[0].quantity === 99 && (await plus.isDisabled()),
+        `${rapid1.detail}; ${rapid2.detail}; ${rapid3.detail}`);
+
+    // Keyboard: + and − still work from the keyboard.
+    await minus.focus();
+    await page.keyboard.press("Enter");
+    await confirmed(98);
+    await plus.focus();
+    await page.keyboard.press("Space");
+    await confirmed(99);
+    check(`TC-06 ${label}: + and − still work from the keyboard`, (await plus.isDisabled()) && (await qty.inputValue()) === "99");
+
+    // Limits outside the cart page (unchanged behaviour).
+    mutations = 0;
     await qty.fill("100");
     await qty.press("Enter");
-    page.off("request", count);
-    check(`TC-06 ${label}: typing 100 is explained and never sent`, sent === 0 && /at most 99/.test(await page.textContent(".cart-line__error")));
+    await page.waitForTimeout(200);
+    check(`TC-06 ${label}: typing 100 is explained and never sent`, mutations === 0 && /at most 99/.test(await page.textContent(".cart-line__error")));
     await page.goto(`${BASE}/menu.html`, { waitUntil: "networkidle" });
     await page.locator(`[data-item-id="${espresso.menuItemId}"] [data-add-item]`).click();
     await page.waitForSelector("#menu-cart-status .notice");
     const after = await api(page, (api) => api.cart());
     check(`TC-06 ${label}: adding one more from the menu is refused by the server and the line stays at 99`,
         /at most 99/.test(await page.textContent("#menu-cart-status")) && after.items[0].quantity === 99, (await page.textContent("#menu-cart-status")).replace(/\s+/g, " ").trim());
+
+    // The same overlap could re-enable + on an unavailable line after a typed change: it must stay disabled.
+    await api(page, (api, id) => api.setCartQuantity(id, 3), espresso.menuItemId);
+    setAvailable(espresso.name, false);
+    try {
+        await page.goto(`${BASE}/cart.html`, { waitUntil: "networkidle" });
+        await qty.fill("2");
+        await qty.press("Enter");
+        await confirmed(2);
+        await page.waitForTimeout(250);
+        check(`TC-06 ${label}: after a typed change on an unavailable line + stays disabled`, (await plus.isDisabled()) && (await qty.inputValue()) === "2");
+    } finally {
+        setAvailable(espresso.name, true);
+    }
     await api(page, (api) => api.clearCart());
 
     // ---------- TC-14: the dashboard's five most recent orders ----------
