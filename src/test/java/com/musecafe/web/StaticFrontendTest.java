@@ -122,6 +122,16 @@ class StaticFrontendTest {
     }
 
     @Test
+    void cartPageIsProtectedWithAnnouncementsAndAClearConfirmation() throws Exception {
+        String body = get("/cart.html").body();
+        assertTrue(body.contains("/js/pages/cart.js"), "loads the cart module");
+        assertTrue(body.contains("data-auth=\"required\""), "the cart needs a session");
+        assertTrue(body.contains("id=\"cart-status\" class=\"cart__status\" aria-live=\"polite\""), "changes are announced");
+        assertTrue(body.contains("<dialog id=\"clear-dialog\""), "clearing the cart is confirmed in a dialog");
+        assertTrue(body.contains("value=\"cancel\" autofocus"), "the safe choice has focus when the dialog opens");
+    }
+
+    @Test
     void stylesheetsScriptsAndAssetsHaveTheRightContentTypes() throws Exception {
         assertContentType("/css/main.css", "text/css");
         assertContentType("/js/api.js", "javascript");
