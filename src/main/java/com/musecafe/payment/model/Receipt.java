@@ -19,6 +19,14 @@ public final class Receipt {
         this.issuedAt = LocalDateTime.now();
     }
 
+    /** Persistence reconstruction only (IC1): a stored receipt with its original issue time. */
+    public Receipt(String receiptNumber, Money amount, PaymentMethodType methodType, LocalDateTime issuedAt) {
+        this.receiptNumber = Objects.requireNonNull(receiptNumber, "receiptNumber");
+        this.amount = Objects.requireNonNull(amount, "amount");
+        this.methodType = Objects.requireNonNull(methodType, "methodType");
+        this.issuedAt = Objects.requireNonNull(issuedAt, "issuedAt");
+    }
+
     public String getReceiptNumber() {
         return receiptNumber;
     }

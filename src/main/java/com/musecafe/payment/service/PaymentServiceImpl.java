@@ -8,6 +8,7 @@ import com.musecafe.common.ValidationException;
 import com.musecafe.middleware.audit.AuditAction;
 import com.musecafe.middleware.audit.AuditEntry;
 import com.musecafe.middleware.audit.AuditLogger;
+import com.musecafe.middleware.payment.CardTokens;
 import com.musecafe.middleware.payment.PaymentProcessor;
 import com.musecafe.middleware.payment.ProcessorRequest;
 import com.musecafe.middleware.payment.ProcessorResponse;
@@ -72,9 +73,7 @@ public class PaymentServiceImpl implements PaymentService {
     @Override
     public PaymentResult processCardPayment(PaymentRequest request, String cardToken) {
         Objects.requireNonNull(request, "request");
-        if (cardToken == null || cardToken.isBlank()) {
-            throw new ValidationException("A card token is required");
-        }
+        CardTokens.requireToken(cardToken);      // never a card number: the processor only ever sees tokens
         requireNoActiveTransaction("processCardPayment");
 
         // Tx-A: record the attempt before contacting the processor.
@@ -418,7 +417,7 @@ public class PaymentServiceImpl implements PaymentService {
             T result = work.get();
             transactionManager.commit(transaction);
             return result;
-        } catch (RuntimeException e) {
+        } catch (RuntimeException | Error e) {           // Errors too: never leave the transaction bound
             try {
                 transactionManager.rollback(transaction);
             } catch (RuntimeException rollbackFailure) {
