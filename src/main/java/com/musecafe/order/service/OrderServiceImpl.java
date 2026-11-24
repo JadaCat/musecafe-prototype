@@ -157,16 +157,22 @@ public class OrderServiceImpl implements OrderService {
         } catch (IllegalStateException refused) {
             // Refused because another request is paying, or has already paid, this order: either by the payment
             // service's own check or by the database's one-active-payment rule (PaymentConflictException). Decide from
-            // the payments themselves, not from the exception type or message.
-            Order current = reconcile(order.getId());
-            if (current.isPaid()) {
-                return current;
-            }
+            // the payments themselves, not from the exception type or message. Payments only move forward
+            // (PENDING -> COMPLETED | FAILED), so checking "still open" first and "paid" second cannot miss the other
+            // attempt finishing in between (found in P6: the reverse order could).
             if (paymentService.findOpenPayment(order.getId(), PayableType.ORDER).isPresent()) {
                 throw new IllegalStateException("A payment for order " + order.getOrderNumber()
                         + " is already in progress");
             }
-            throw refused;                                 // refused for another reason
+            Order current = reconcile(order.getId());
+            if (current.isPaid()) {
+                return current;
+            }
+            IllegalStateException finished = new IllegalStateException("A payment for order "
+                    + order.getOrderNumber() + " was already in progress and has finished without success; "
+                    + "reload the order and retry the payment");
+            finished.addSuppressed(refused);
+            throw finished;
         }
         return reconcile(order.getId());
     }

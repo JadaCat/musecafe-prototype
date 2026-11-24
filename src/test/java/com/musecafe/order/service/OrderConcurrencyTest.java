@@ -158,6 +158,44 @@ class OrderConcurrencyTest {
         assertEquals(1, fx.count("PAYMENTS"));
     }
 
+    /**
+     * Regression (found while running the P6 suite): a payment attempt refused because another attempt was pending
+     * checked "paid?" before "still open?"; when the other attempt completed between the two reads, neither matched
+     * and the raw refusal was returned instead of the paid order. Deterministic: the concurrent attempt is completed
+     * exactly in that window.
+     */
+    @Test
+    void aRefusedPaymentWhoseCompetitorCompletesMeanwhileReturnsThePaidOrder() throws Exception {
+        fillCart();
+        OrderView declined = fx.orderService.checkout(customer, "k1", CardTokens.DECLINE);
+        java.util.concurrent.atomic.AtomicBoolean competitorPending = new java.util.concurrent.atomic.AtomicBoolean();
+        UUID[] competitor = new UUID[1];
+        PaymentService racing = (PaymentService) Proxy.newProxyInstance(PaymentService.class.getClassLoader(),
+                new Class<?>[] {PaymentService.class}, (proxy, m, args) -> {
+                    if (m.getName().equals("processCardPayment")) {
+                        // Another request's attempt is in flight (outcome not yet known) ...
+                        competitor[0] = fx.paymentService.processCardPayment(
+                                (com.musecafe.payment.service.PaymentRequest) args[0], CardTokens.ERROR).getPaymentId();
+                        competitorPending.set(true);
+                    } else if (m.getName().equals("findOpenPayment") && competitorPending.getAndSet(false)) {
+                        // ... and completes right after this request was refused.
+                        fx.paymentService.resolvePendingCardPayment(competitor[0], true, "STUB-AUTH-W", UUID.randomUUID());
+                    }
+                    try {
+                        return m.invoke(fx.paymentService, args);
+                    } catch (InvocationTargetException e) {
+                        throw e.getCause();
+                    }
+                });
+
+        OrderView result = fx.orderService(racing, fx.orders).retryPayment(customer, declined.orderId(), "tok_visa");
+
+        assertEquals(OrderStatus.PAID, result.status(), "the paid order is returned");
+        assertEquals(competitor[0], result.payment().paymentId());
+        assertEquals(java.util.List.of(CardTokens.DECLINE, CardTokens.ERROR), fx.processor.tokens,
+                "this request never reached the processor");
+    }
+
     @Test
     void twoSimultaneousCheckoutsWithDifferentKeysCreateOneOrderFromTheCart() throws Exception {
         fillCart();
