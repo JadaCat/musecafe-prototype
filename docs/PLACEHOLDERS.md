@@ -2,6 +2,16 @@
 
 > **Milestone 1 update:** PH-01, PH-02, PH-03 and PH-09 are resolved, PH-08 is resolved for `UserAccountRepository`
 > only, and PH-11 no longer applies to account writes. See `MILESTONE-1-NOTES.md`.
+>
+> **Milestone 2 update:** PH-08 is also resolved for `MenuCategoryRepository`, `MenuItemRepository` and
+> `PaymentRepository`; PH-14 is resolved (database-enforced, see `MILESTONE-2-NOTES.md` P4 and the P3 correction);
+> PH-11 no longer applies to menu, payment, cart or order writes. New in Milestone 2 and fully persisted (no
+> placeholders): carts and orders. OI-J3-01 is resolved for the new customer-facing controllers (cart, orders,
+> dashboard) through `CustomerIdentity`; `LoyaltyController` is unchanged.
+>
+> **Still open after Milestone 2:** PH-05/PH-06 (audit is logged, not stored), PH-07 (mail is logged, not sent),
+> PH-08 for inventory (PH-10, PH-12) and loyalty (PH-16, PH-17), PH-13, PH-15 (revenue refunds filtered in memory),
+> and no HTTP routes for staff functions (menu, payment and account administration, pending-payment resolution).
 
 Every placeholder is marked `PLACEHOLDER` in the source. None of them is functionality that has been completed.
 IC1 = repository and persistence implementations are outside the structural phase (Decision 1).

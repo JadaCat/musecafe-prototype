@@ -10,8 +10,8 @@ Branch: `phase-2-backend`, created from `019f560` (the verified end of Milestone
 | P3 | Cart | Done, approved |
 | P4 | Payment persistence and deterministic payment simulation | Done, approved (uniqueness corrected in P3, see below) |
 | P5 | Orders and checkout | Done, approved (one race corrected in P6, see below) |
-| P6 | Dashboard | **Done**, awaiting approval |
-| P7 | End-to-end journey tests and documentation | Not started |
+| P6 | Dashboard | Done, approved |
+| P7 | End-to-end journey tests and documentation | **Done**, awaiting approval |
 
 Approved decisions: Order/Cart design used provisionally; Spring MVC adapter in front of the unchanged
 `RequestRouter`; separate `AuthController`; 401 unauthenticated / 403 forbidden; carts stored server-side in H2; no
@@ -697,3 +697,61 @@ the competing attempt exactly in that window and fails with the P5 order of chec
 * `placedAt` is the server's local time without a zone (`LocalDateTime`, as everywhere in the model).
 * The repository still loads all of a customer's orders before the limit is applied (the payment work is limited);
   a `LIMIT` query would be an internal optimisation for long order histories.
+
+## P7 — End-to-end testing and backend documentation
+
+### End-to-end tests
+
+* `e2e.CustomerJourneyEndToEndTest` (9 tests): the real application on a random port (real Tomcat), driven over
+  HTTP by `e2e.ApiClient` (`java.net.http.HttpClient`, no proxy). `completeCustomerJourneyOverHttp` runs
+  registration → login → dashboard → menu → add several items → change quantities → cart subtotal → checkout
+  (`tok_visa`) → confirmation and receipt → history (and dashboard) → logout → 401, as one continuous workflow, and
+  checks every money field on the way. Eight more tests: decline then retry; unknown outcome stays pending;
+  4 simultaneous checkouts with one key → one order; 401 on all 12 protected endpoints; 403 for a barista;
+  another customer's orders → 404; unavailable item and empty cart; money formatting across all responses.
+* `e2e.JourneyAcrossRestartEndToEndTest` (1 test): the full web application twice on the same throwaway file
+  database: the old token is 401, the cart and the order (historical price, receipt, idempotency key) are intact.
+
+Details: [`END-TO-END-TESTING.md`](END-TO-END-TESTING.md).
+
+### Other changes
+
+* `/health` reports `"phase": "Milestone 2 - backend API for the customer journey"` (was "Phase 0 - project
+  scaffold"); asserted in `AuthApiTest`.
+* New documents: [`API-REFERENCE.md`](API-REFERENCE.md), [`FRONTEND-INTEGRATION.md`](FRONTEND-INTEGRATION.md),
+  [`END-TO-END-TESTING.md`](END-TO-END-TESTING.md). README rewritten for the current state; `PLACEHOLDERS.md`
+  summarises what Milestone 2 resolved and what is still open.
+* No production code changed except the health label: P7 found no backend defect.
+
+### Frontend readiness (summary)
+
+Ready, no blocking gaps (see `FRONTEND-INTEGRATION.md`). Verified with a probe: a static `index.html` under
+`static/` is served at `/` from the same origin as `/api` (no CORS needed; a cross-origin preflight is refused with
+403); client-side routes such as `/menu` are not forwarded to `index.html` yet (Spring's 404). Gaps: no menu item
+description; single-message validation errors; no staff route to resolve pending payments; profile and password
+actions not routed.
+
+### Verification
+
+| Check | Result |
+|---|---|
+| `mvn clean test`, Java 21.0.13 (local) | 206 run (196 + 10), 0 failures, 0 errors; full runs repeated (see report) |
+| Development database `./data/musecafedb` | unchanged (SHA-256, size, modification time); with it absent, `./data` is not created |
+| Packaged jar, throwaway file database, sample menu | the complete journey by `curl`: register 201; login; dashboard; menu (12 items); 3 additions; 2 quantity changes; subtotal `"16.00"`; checkout `PAID` with receipt; same key → same order; confirmation; history; dashboard; logout; dashboard 401 |
+
+## Milestone 2 summary
+
+| Phase | Delivered |
+|---|---|
+| P1 | HTTP adapter (`/api/**` → `RequestRouter`), 401 vs 403, register / login / logout / me; login timing made uniform in P2 |
+| P2 | Menu persistence, `GET /api/menu`, Money as exact strings, development sample menu; `MenuServiceImpl` Error fix |
+| P3 | Server-side cart with one open cart per customer and no lost updates |
+| P4 | Payment persistence (PH-14), deterministic payment simulation, card numbers never processed; `PaymentServiceImpl` Error fix |
+| P5 | Orders and checkout: price snapshots, idempotency, recovery, one charge per order |
+| P6 | Customer dashboard |
+| P7 | End-to-end tests over real HTTP, API / frontend / testing documentation |
+
+Defects found and fixed during Milestone 2 verification (each with a regression test that failed before the fix):
+P1 decimal precision in JSON bodies; P4 → P3 a new pending payment next to a successful one (possible second charge);
+P5 a late duplicate checkout failing instead of returning the paid order; P5 → P6 a refused payment missing a
+concurrent completion. Final test count: 206.
