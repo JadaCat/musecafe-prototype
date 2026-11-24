@@ -54,7 +54,7 @@ PH-11 (in-memory entities are not reverted by a logical rollback) and PH-13 (mes
 |---|---|---|
 | Transaction joining, rollback-only, owner commit (T1–T9) | Yes (J1) | Physical commit/rollback (PH-01 to PH-03) |
 | No processor call inside a transaction | Yes: rejected if a transaction is active; verified by a test spy | — |
-| One open / one successful payment per payable | Checked before insert | **Enforced since Milestone 2 P4:** unique constraints on generated columns (`UK_PAYMENTS_OPEN_PER_PAYABLE`, `UK_PAYMENTS_SUCCESS_PER_PAYABLE`) |
+| One open / one successful payment per payable | Checked before insert | **Enforced since Milestone 2 P4:** at most one active (pending or ever successful) payment per payable, a unique constraint on a generated column (`UK_PAYMENTS_ONE_ACTIVE_PER_PAYABLE`, corrected in P3) |
 | Counter confirmation and processor outcome never overwrite a stored result | Reload and status check | **Enforced since P4:** row lock plus conditional save in `JdbcPaymentRepository` (`PaymentConflictException`) |
 | Refund total ≤ amount | Checked, including REQUESTED refunds | **Enforced since P4:** payment row lock (`findById ... FOR UPDATE`) |
 | Processor idempotency by payment ID / refund ID | Yes, in the stub (in memory) | Real gateway idempotency keys |

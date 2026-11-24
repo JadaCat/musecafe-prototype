@@ -28,7 +28,7 @@ Quick verification from the project root:
 mvn clean test
 ```
 
-Expected: `BUILD SUCCESS` with 25 test classes. Tests run against private in-memory (or `target/`)
+Expected: `BUILD SUCCESS` with 31 test classes. Tests run against private in-memory (or `target/`)
 H2 databases and never touch the development database in `./data`. `PersistenceAcrossRestartTest` registers an account,
 shuts the application down, starts it again on the same database file and checks the account is
 still there. Tables can be inspected in the H2 console (`/h2-console`, JDBC URL
@@ -59,6 +59,14 @@ P2 adds the public menu. On first start the development database is filled with 
 
 ```bash
 curl localhost:8080/api/menu
+```
+
+P3 adds the signed-in customer's cart (`GET /api/cart`, `POST /api/cart/items`,
+`PUT|DELETE /api/cart/items/{menuItemId}`, `DELETE /api/cart`), always for the customer of the session:
+
+```bash
+curl -X POST localhost:8080/api/cart/items -H 'Authorization: Bearer <token>' \
+  -H 'Content-Type: application/json' -d '{"menuItemId":"<id from /api/menu>","quantity":2}'
 ```
 
 Responses are `{"data": ...}` on success and `{"error": {"status": n, "message": "..."}}` on failure

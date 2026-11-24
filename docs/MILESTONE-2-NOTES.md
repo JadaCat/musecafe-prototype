@@ -7,8 +7,8 @@ Branch: `phase-2-backend`, created from `019f560` (the verified end of Milestone
 |---|---|---|
 | P1 | HTTP adapter and authentication | Done, approved |
 | P2 | Menu persistence | Done, approved |
-| P3 | Cart | Not started |
-| P4 | Payment persistence and deterministic payment simulation | **Done**, awaiting approval |
+| P3 | Cart | **Done**, awaiting approval |
+| P4 | Payment persistence and deterministic payment simulation | Done, approved (uniqueness corrected in P3, see below) |
 | P5 | Orders and checkout | Not started |
 | P6 | Dashboard | Not started |
 | P7 | End-to-end journey tests and documentation | Not started |
@@ -78,11 +78,28 @@ Changed existing types (no existing signature changed): `Payment` (protected rec
 `PaymentServiceImpl` (token validation via `CardTokens`; private `inTransaction` also rolls back on `Error`);
 `StubCardPaymentProcessor` (deterministic outcomes, card-number guard).
 
+### P3 additions (new `cart` package, for D0 and a new cart diagram)
+
+| Type | Package | Kind | Relationships |
+|---|---|---|---|
+| `Cart` | `cart.model` | class, extends `BaseEntity` | 1 —* `CartItem`; `customerId` → `CustomerProfile` (by id) |
+| `CartItem` | `cart.model` | value object | `menuItemId` → `MenuItem` (by id); quantity 1–99; no price |
+| `CartStatus` | `cart.model` | enum (`OPEN`, `CHECKED_OUT`) | — |
+| `CartRepository` | `cart.repository` | interface, extends `Repository<Cart, UUID>` | `findOpenByCustomer` |
+| `CartConflictException` | `cart.repository` | class, extends `IllegalStateException` | thrown by `JdbcCartRepository` |
+| `JdbcCartRepository` | `cart.repository.jdbc` | class, implements `CartRepository` | uses `TransactionalJdbcExecutor` |
+| `CartService`, `CartServiceImpl` | `cart.service` | interface, class | uses `CartRepository`, `MenuService`, `TransactionManager` |
+| `CartView`, `CartView.Line` | `cart.service` | records | built from `Cart` and `MenuItemSummary` |
+| `CartController` | `cart.controller` | class, extends `BaseController` | uses `CartService`, `AccountService` (customer id from the session) |
+| `CartModuleConfiguration` | `config` | Spring configuration | wires the cart module |
+
+New D0 edges: `cart → menu` (service), `cart → account` (controller only, customer identity), `cart → middleware`.
+`menu` and `account` do not depend on `cart`.
+
 ### Provisional additions for later phases (approved design, not yet implemented)
 
 | Package | Types | Relationships |
 |---|---|---|
-| `cart` | `Cart`, `CartItem`, `CartStatus`, `CartRepository`, `CartService(Impl)`, `CartController` | `Cart` 1 —* `CartItem`; `CartItem` → `MenuItem` (by id); `Cart` → `CustomerProfile` (by customer id); `CartService → MenuService` |
 | `order` | `Order`, `OrderItem`, `OrderStatus`, `OrderRepository`, `OrderService(Impl)`, `OrderController` | `Order` 1 —* `OrderItem` (name and price snapshot); `OrderService → CartService`, `→ MenuService`, `→ PaymentService` (`PayableType.ORDER`); `OrderController → AccountService` (customer id from the session) |
 | `dashboard` | `DashboardController` | uses `AccountService`, `CartService`, `OrderService` |
 
@@ -269,11 +286,11 @@ categories: a restart never duplicates it, existing data is never changed, and a
 | `CONFIRMED_BY_ACCOUNT_ID`, `CONFIRMED_AT` | UUID, TIMESTAMP(9) | counter payments |
 | `RECEIPT_NUMBER`, `RECEIPT_ISSUED_AT` | VARCHAR(40), TIMESTAMP(9) | **unique**; only with `COMPLETED_AT` (check constraint). Receipt amount and method are the payment's own |
 | `CREATED_AT`, `UPDATED_AT` | TIMESTAMP(9) | |
-| `OPEN_PAYABLE_ID` | generated: `PAYABLE_ID` while `PENDING`, else NULL | **unique with `PAYABLE_TYPE`**: at most one open attempt per payable |
-| `SUCCESS_PAYABLE_ID` | generated: `PAYABLE_ID` once `COMPLETED_AT` is set, else NULL | **unique with `PAYABLE_TYPE`**: at most one historically successful payment per payable |
+| `ACTIVE_PAYABLE_ID` | generated: `PAYABLE_ID` while `PENDING` or once `COMPLETED_AT` is set, else NULL | **unique with `PAYABLE_TYPE`** (`UK_PAYMENTS_ONE_ACTIVE_PER_PAYABLE`): at most one active payment per payable |
 
-H2 has no partial indexes; a unique constraint ignores NULLs, so the generated columns give the same guarantees as
-the partial unique indexes PH-14 asked for. Indexes: payable, `COMPLETED_AT`, (`STATUS`, `METHOD_TYPE`, `CREATED_AT`).
+H2 has no partial indexes; a unique constraint ignores NULLs. *Corrected in P3:* the first P4 schema had two
+narrower generated columns (one open, one successful), which still allowed a new PENDING attempt next to a
+successful payment; see "P4 correction" below. Indexes: payable, `COMPLETED_AT`, (`STATUS`, `METHOD_TYPE`, `CREATED_AT`).
 
 **`REFUNDS`** — `ID`, `PAYMENT_ID` (foreign key), `AMOUNT` (`> 0`), `REASON`, `STATUS` (`REQUESTED`, `PROCESSED`,
 `REJECTED`), `REQUESTED_BY_ACCOUNT_ID`, `PROCESSED_BY_ACCOUNT_ID` and `PROCESSED_AT` (required unless REQUESTED,
@@ -290,9 +307,9 @@ check constraint), `PROCESSOR_REFERENCE`, timestamps; indexed by `PAYMENT_ID`.
   inserted if absent and move to PROCESSED or REJECTED only from REQUESTED (`WHERE STATUS = 'REQUESTED'`); a copy
   that does not know a stored refund is stale. Any violation throws `PaymentConflictException` (409), nothing is
   overwritten and the caller's transaction is rolled back.
-* **Uniqueness.** A second open or successful payment for a payable, or a duplicate receipt number, is rejected by
-  the database and reported as `PaymentConflictException`. This closes the race PH-14 described: two requests that
-  both pass the service's logical check can no longer both succeed.
+* **Uniqueness.** A second active (pending or successful) payment for a payable, or a duplicate receipt number, is
+  rejected by the database and reported as `PaymentConflictException`, before the processor is called. This closes
+  the race PH-14 described: two requests that both pass the service's logical check can no longer both proceed.
 * **No processor call inside a transaction** (unchanged rule, now tested on every path): `processCardPayment` and
   `processRefund` reject an active transaction, and the card flow is Tx-A (save PENDING, commit) → processor call
   with no transaction → Tx-B (reload under lock, record the outcome only if still PENDING).
@@ -323,7 +340,7 @@ check constraint), `PROCESSOR_REFERENCE`, timestamps; indexed by `PAYMENT_ID`.
 | `payment.service.PaymentConcurrencyTest` | 4 | two simultaneous payments for one order → one payment, one processor call; two simultaneous resolutions → one applies; two simultaneous refunds → balance never exceeded; a manual resolution during the processor call is never overwritten |
 | `payment.PaymentIntegrationTest` (Spring) | 3 | wiring (JDBC repository, stub processor); deterministic outcomes persisted; card numbers rejected |
 
-Mutation checks (temporary edits, reverted): removing `UK_PAYMENTS_OPEN_PER_PAYABLE` makes the simultaneous-payment
+Mutation checks (temporary edits, reverted): removing the one-open constraint of the first P4 schema made the simultaneous-payment
 test fail (both attempts reach the processor); disabling the stale check makes the stale-copy test fail.
 
 ### Verification
@@ -347,3 +364,111 @@ test fail (both attempts reach the processor); disabling the stale check makes t
 * P5 checkout must call `processCardPayment` outside its own order transaction (it rejects an active transaction) and
   can rely on `findOpenPayment` / `findSuccessfulPayment` to recover after an interruption between the order commit
   and the payment.
+
+## P3 — Shopping cart
+
+### Schema (`schema.sql`, idempotent)
+
+**`CARTS`** — `ID` (primary key), `CUSTOMER_ID` (foreign key to `CUSTOMER_PROFILES.ID`, indexed), `STATUS`
+(`OPEN` or `CHECKED_OUT`, check constraint), `CREATED_AT`, `UPDATED_AT`, and the generated column
+`OPEN_CUSTOMER_ID` (= `CUSTOMER_ID` while `OPEN`, else NULL) with **`UK_CARTS_ONE_OPEN_PER_CUSTOMER`**: at most
+one open cart per customer, enforced by the database.
+
+**`CART_ITEMS`** — primary key (`CART_ID`, `MENU_ITEM_ID`) so a cart has one line per menu item; `CART_ID` foreign
+key to `CARTS`; `MENU_ITEM_ID` foreign key to `MENU_ITEMS` (indexed); `QUANTITY` with
+`CHECK (QUANTITY BETWEEN 1 AND 99)`; `ADDED_AT` (line order). No price is stored.
+
+### Behaviour
+
+* **Identity.** `CartController` requires a valid session with the `CUSTOMER` role (401 / 403 otherwise) and takes
+  the customer id from the session's account (`AccountService.getAccountSummary(...).getCustomerId()`); an account
+  without a customer profile gets 403. No customer or cart id is ever read from the request (tested: a
+  `customerId` sent in the body or query string is ignored).
+* **Quantities.** Adding: 1–99 (default 1), merged into an existing line, at most 99 per line. Updating: 0–99,
+  0 removes the line. Anything else is 400.
+* **Menu rules.** An unknown item is 404; an unavailable or retired item cannot be added (409). An item that becomes
+  unavailable or is retired after being added stays in the cart, shown at its current price with
+  `"orderable": false`, is left out of `subtotal`, sets `allItemsOrderable` to false, and can only be lowered or
+  removed (raising it is 409). Checkout (P5) will re-check orderability when the order is placed.
+* **Prices.** Always the current menu price, as exact strings; `lineTotal = unitPrice × quantity`;
+  `subtotal` = sum of orderable lines.
+* **Persistence.** The cart is in H2 and survives restarts (`CartPersistenceAcrossRestartTest`). Viewing never
+  creates a cart; the first addition does. Clearing keeps the (empty) cart open.
+* **Concurrency.** Every change runs in one transaction that first locks the customer's open cart row
+  (`FOR UPDATE`), so concurrent changes are applied one after another and none is lost. Two simultaneous first
+  additions (no row to lock yet) can both try to create a cart: the database accepts one, the other gets
+  `CartConflictException` and is retried once against the cart that now exists, so both changes are kept.
+* **Menu checks outside the cart transaction.** Inside a transaction the menu repository locks the item row;
+  orderability is therefore read before the cart transaction and the view is built after commit, so customers do not
+  queue on popular items. Whether an update raises a quantity is decided under the cart lock.
+
+### Endpoints
+
+| Method | Path | Body | Result |
+|---|---|---|---|
+| GET | `/api/cart` | — | 200 cart view (`cartId` null and no lines if the customer has no cart yet) |
+| POST | `/api/cart/items` | `{menuItemId, quantity?}` | 200 cart view; 400 quantity; 404 unknown item; 409 unavailable or retired |
+| PUT | `/api/cart/items/{menuItemId}` | `{quantity}` (0–99) | 200 cart view; 404 not in cart; 409 raising an unavailable item |
+| DELETE | `/api/cart/items/{menuItemId}` | — | 200 cart view; 404 not in cart |
+| DELETE | `/api/cart` | — | 200 empty cart view |
+
+All need `Authorization: Bearer <token>` of a customer (401 / 403 otherwise). Example (real server, sample menu):
+
+```json
+{"data":{"cartId":"b903993c-aade-4d52-a83b-d765c78af94d",
+  "items":[{"menuItemId":"73be360a-…","name":"Cappuccino","categoryName":"Coffee","unitPrice":"4.50","quantity":2,"lineTotal":"9.00","orderable":true},
+           {"menuItemId":"ba1d3cf5-…","name":"Butter Croissant","categoryName":"Bakery","unitPrice":"3.50","quantity":3,"lineTotal":"10.50","orderable":true}],
+  "itemCount":5,"subtotal":"19.50","allItemsOrderable":true}}
+```
+
+### Tests added (22, plus 1 P4 regression test)
+
+| Test | Tests | Covers |
+|---|---|---|
+| `cart.model.CartTest` | 4 | merging and line order; 1–99 and the merge limit; 0 removes, missing lines 404; reconstruction, a checked-out cart cannot change |
+| `cart.repository.jdbc.JdbcCartRepositoryTest` | 4 | round trip and line replacement; **one open cart per customer** (database); foreign keys and quantity checks; `FOR UPDATE` lock |
+| `cart.service.CartServicePersistenceTest` | 5 | current prices after a price change; unknown, unavailable, retired items rejected; items becoming unavailable shown not orderable, lower/remove only; quantity rules; clearing and isolation between customers |
+| `cart.service.CartConcurrencyTest` | 3 | two simultaneous first additions → one cart, both items; 4 workers × 10 additions → none lost; additions and quantity changes interleaved → none lost |
+| `web.CartApiTest` (MockMvc) | 4 | full journey with exact string prices; 409 / 404 rules over HTTP; 400 for invalid input; 401 / 403 and the customer always taken from the session |
+| `CartPersistenceAcrossRestartTest` | 1 | the cart survives an application restart on the same database file |
+| `payment.service.PaymentConcurrencyTest` (+1) | 1 | P4 regression, see below |
+
+Mutation checks (temporary edits, reverted): without `UK_CARTS_ONE_OPEN_PER_CUSTOMER` two open carts were created;
+without the row lock 5 of 21 concurrent additions were lost and quantity changes overwrote additions; without the
+retry the losing first addition failed with `CartConflictException`.
+
+### P4 correction found while running the P3 suite
+
+`PaymentConcurrencyTest` failed intermittently (2 of 4 full runs). Cause: two attempts for one order both passed the
+service's "no open or successful payment" check; the first then **completed** before the second inserted its row, so
+the second was a new PENDING attempt that broke neither P4 constraint (one open, one successful), and it was sent to
+the processor: a second charge for a paid order, rejected only when recording a second success.
+
+Fix (schema and repository only; the processor is unchanged): one rule, **at most one active payment per payable**,
+where active means PENDING or ever successful (`ACTIVE_PAYABLE_ID`, `UK_PAYMENTS_ONE_ACTIVE_PER_PAYABLE`). It covers
+the two P4 rules and the missing combination in one atomic check, so the delayed attempt is rejected before the
+processor is called. Idempotent `ALTER TABLE … IF NOT EXISTS` statements add it to databases created by the first P4
+schema (verified on such a database). The repository reports "has already been paid" or "already has an open
+payment" by checking which applies.
+
+`aDelayedSecondAttemptForAnOrderPaidInTheMeantimeNeverReachesTheProcessor` reproduces the sequence
+deterministically; against the first P4 schema it fails (2 processor calls). The original race test now asserts
+the essential guarantee (one payment, one processor call) and accepts either conflict message, since which one
+applies depends on timing.
+
+### Verification
+
+| Check | Result |
+|---|---|
+| `mvn clean test`, Java 21.0.13 (local) | 148 run (126 + 22), 0 failures, 0 errors; **4 consecutive full runs** passing |
+| Payment and cart concurrency tests repeated | 10 consecutive runs, all passing |
+| Development database `./data/musecafedb` | SHA-256, size and modification time unchanged; with it absent, `./data` is not created |
+| Real HTTP (packaged jar, throwaway file database, sample menu) | register, login, empty cart, add, merge, update, 400 for quantity 100, 401 without a token; after a restart the same cart (id, lines, prices); remove a line; clear |
+
+### Architectural notes
+
+* The cart reads the menu item for every line when it is shown (two small queries per line, outside any
+  transaction). Fine at prototype scale.
+* The number of different lines in a cart is not limited (each line is at most 99).
+* `CartStatus.CHECKED_OUT` exists for P5; nothing sets it yet.
+* Carts of deactivated customers are kept (no clean-up); they are unreachable because the customer cannot sign in.
