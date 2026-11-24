@@ -797,3 +797,59 @@
     margin-top: var(--space-5);
     font-size: var(--text-sm);
 }
+
+/* ---------- Order history (F6) ---------- */
+
+.history-order {
+    display: grid;
+    gap: var(--space-3);
+}
+
+.history-order__head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: var(--space-1) var(--space-3);
+}
+
+.history-order__items {
+    font-size: var(--text-sm);
+}
+
+.history-order__note {
+    margin: 0;
+    padding: var(--space-2) var(--space-3);
+    border-left: 3px solid currentColor;
+    border-radius: var(--radius-sm);
+    font-size: var(--text-sm);
+}
+
+.history-order__note--warning { background: var(--color-warning-bg); color: var(--color-warning); }
+.history-order__note--info { background: var(--color-info-bg); color: var(--color-info); }
+
+.history-order__actions {
+    display: flex;
+    justify-content: flex-end;
+}
+
+.order-list--history .order-list__details {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+@media (min-width: 40rem) {
+    .order-list--history .order-list__details {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+}
+
+/* The dashboard's two-column row layout does not apply here: each order is a full-width block. */
+@media (min-width: 60rem) {
+    .order-list--history .order-list__item {
+        grid-template-columns: 1fr;
+    }
+
+    .order-list--history .order-list__details {
+        grid-template-columns: 1.3fr 0.7fr 1fr 1fr 1.4fr;
+    }
+}
