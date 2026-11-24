@@ -7,9 +7,9 @@ Branch: `phase-2-backend`, created from `019f560` (the verified end of Milestone
 |---|---|---|
 | P1 | HTTP adapter and authentication | Done, approved |
 | P2 | Menu persistence | Done, approved |
-| P3 | Cart | **Done**, awaiting approval |
+| P3 | Cart | Done, approved |
 | P4 | Payment persistence and deterministic payment simulation | Done, approved (uniqueness corrected in P3, see below) |
-| P5 | Orders and checkout | Not started |
+| P5 | Orders and checkout | **Done**, awaiting approval |
 | P6 | Dashboard | Not started |
 | P7 | End-to-end journey tests and documentation | Not started |
 
@@ -96,11 +96,31 @@ Changed existing types (no existing signature changed): `Payment` (protected rec
 New D0 edges: `cart → menu` (service), `cart → account` (controller only, customer identity), `cart → middleware`.
 `menu` and `account` do not depend on `cart`.
 
+### P5 additions (new `order` package; for D0 and a new order diagram)
+
+| Type | Package | Kind | Relationships |
+|---|---|---|---|
+| `Order` | `order.model` | class, extends `BaseEntity` | 1 —* `OrderItem`; `customerId` → `CustomerProfile`; `cartId` → `Cart`; `paymentId` → `Payment` (the successful one) |
+| `OrderItem` | `order.model` | value object | `menuItemId` → `MenuItem`; copies name and unit price |
+| `OrderStatus` | `order.model` | enum (`AWAITING_PAYMENT`, `PAYMENT_PENDING`, `PAID`) | — |
+| `OrderRepository`, `OrderConflictException` | `order.repository` | interface, exception | — |
+| `JdbcOrderRepository` | `order.repository.jdbc` | class | uses `TransactionalJdbcExecutor` |
+| `OrderService`, `OrderServiceImpl` | `order.service` | interface, class | uses `OrderRepository`, `CartService`, `MenuService`, `PaymentService`, `TransactionManager` |
+| `OrderView`, `ItemsUnavailableException` | `order.service` | record, exception | — |
+| `OrderController` | `order.controller` | class, extends `BaseController` | uses `OrderService`, `CustomerIdentity` |
+| `CustomerIdentity` | `account.controller` | class | uses `AccountService`, `AuthorizationManager`; used by `CartController`, `OrderController` |
+| `CheckedOutCart`, `EmptyCartException` | `cart.service` | record, exception | returned / thrown by `CartService.checkOut` |
+| `OrderModuleConfiguration` | `config` | Spring configuration | wires the order module |
+
+Changed existing types (additive only): `Cart.markCheckedOut()`; `CartService.checkOut(UUID)`;
+`CartController` now takes `CustomerIdentity` instead of `AccountService` (same behaviour, shared helper);
+`ApiRequestMapper` maps the `Idempotency-Key` header. New D0 edges: `order → cart`, `order → menu`,
+`order → payment`, `order → account` (controller only). `payment` still does not depend on `order`.
+
 ### Provisional additions for later phases (approved design, not yet implemented)
 
 | Package | Types | Relationships |
 |---|---|---|
-| `order` | `Order`, `OrderItem`, `OrderStatus`, `OrderRepository`, `OrderService(Impl)`, `OrderController` | `Order` 1 —* `OrderItem` (name and price snapshot); `OrderService → CartService`, `→ MenuService`, `→ PaymentService` (`PayableType.ORDER`); `OrderController → AccountService` (customer id from the session) |
 | `dashboard` | `DashboardController` | uses `AccountService`, `CartService`, `OrderService` |
 
 New D0 edges expected: `cart → menu`, `order → cart`, `order → menu`, `order → payment`, controllers
@@ -472,3 +492,125 @@ applies depends on timing.
 * The number of different lines in a cart is not limited (each line is at most 99).
 * `CartStatus.CHECKED_OUT` exists for P5; nothing sets it yet.
 * Carts of deactivated customers are kept (no clean-up); they are unreachable because the customer cannot sign in.
+
+## P5 — Orders and checkout
+
+### Schema (`schema.sql`, idempotent)
+
+**`ORDERS`** — `ID`; `ORDER_NUMBER` (unique, `MC-ORD-yyyyMMdd-XXXXXXXX`); `CUSTOMER_ID` (foreign key to
+`CUSTOMER_PROFILES`); `CART_ID` (foreign key to `CARTS`, **unique: one order per cart**); `IDEMPOTENCY_KEY`
+(**unique with `CUSTOMER_ID`**); `STATUS` (`AWAITING_PAYMENT`, `PAYMENT_PENDING`, `PAID`); `SUBTOTAL`, `TOTAL`
+(`> 0`, `TOTAL = SUBTOTAL`: no taxes or fees); `PAYMENT_ID` (foreign key to `PAYMENTS`, the successful payment) and
+`PAID_AT`, set exactly when `PAID` (check constraint); timestamps. Index (`CUSTOMER_ID`, `CREATED_AT`).
+
+**`ORDER_ITEMS`** — primary key (`ORDER_ID`, `LINE_NUMBER`); `MENU_ITEM_ID` (foreign key, indexed); copied
+`ITEM_NAME` and `UNIT_PRICE` (`> 0`); `QUANTITY` (1–99); `LINE_TOTAL` with `CHECK (LINE_TOTAL = UNIT_PRICE * QUANTITY)`.
+
+Payments for an order are the P4 `PAYMENTS` rows with `PAYABLE_TYPE = 'ORDER'` and `PAYABLE_ID = ORDERS.ID`; the
+P4 rule "one active payment per payable" is what makes a second charge impossible.
+
+### Checkout
+
+1. **Validate** the `Idempotency-Key` (required, 1–100 of `A–Z a–z 0–9 . _ : -`) and the card token
+   (`CardTokens`; a card number is rejected) before anything is written.
+2. **Existing order?** If (customer, key) already has an order, it is used (no new order, no new cart change).
+3. **Order transaction** (one transaction): `CartService.checkOut` locks the open cart (P3 lock), rejects an empty
+   cart and marks it `CHECKED_OUT`; each menu item is then locked **in id order** (no deadlock between two
+   checkouts) and re-checked; any unavailable item → 409 listing them, and everything rolls back (the cart stays open
+   with its contents); names and current prices are copied into a new `AWAITING_PAYMENT` order; commit.
+4. **Payment, outside any transaction** (`PaymentService.processCardPayment`, P4: save PENDING, call the processor
+   with no transaction, record the outcome). Started only if the order has **never had a payment attempt**.
+5. **Reconcile**: the order status is derived from its payments — successful → `PAID` (with the payment id),
+   pending → `PAYMENT_PENDING`, otherwise `AWAITING_PAYMENT`. This runs before every payment decision and on every
+   read, and writes only when the status changes.
+
+The response is 200 with the order for every payment outcome (the order exists either way); `status`, `payment`
+and `canRetryPayment` tell the client what happened.
+
+### Idempotency and recovery
+
+| Situation | What a repeated `POST /api/checkout` with the same key does |
+|---|---|
+| Order paid | Returns it; no charge |
+| Order committed, payment never started (interruption after step 3) | Starts the payment once: this is the recovery path |
+| Payment completed but the order row was not updated (interruption after step 4) | Returns it as `PAID` (reconciled from the payment); no charge |
+| Last attempt declined | Returns it unchanged (`canRetryPayment: true`); a retry is explicit: `POST /api/orders/{id}/payment` |
+| Outcome unknown (`PAYMENT_PENDING`) | Returns it unchanged; never retried automatically |
+| Two identical requests at once | One order (the second waits on the cart lock, then finds the order by key); one payment (P4 rule); the late one returns the order or 409 "already in progress" |
+
+`POST /api/orders/{orderId}/payment` makes a new attempt only after a confirmed decline (or if no attempt was ever
+made): a paid order → 409 "already been paid"; a pending outcome → 409 until it is resolved
+(`PaymentService.resolvePendingCardPayment`, staff); after resolution the order follows the payment.
+
+### Endpoints
+
+| Method | Path | Body / headers | Result |
+|---|---|---|---|
+| POST | `/api/checkout` | `Idempotency-Key` header; `{cardToken}` | 200 order; 400 missing/invalid key or token; 409 empty cart or unavailable items |
+| POST | `/api/orders/{orderId}/payment` | `{cardToken}` | 200 order; 409 already paid or payment pending; 404 not the customer's |
+| GET | `/api/orders/{orderId}` | — | 200 order (the confirmation, with receipt number); 404 not the customer's |
+| GET | `/api/orders` | — | 200 the customer's orders, newest first |
+
+Signed-in customers only (401 / 403); the customer always comes from the session (`CustomerIdentity`); another
+customer's order is 404, indistinguishable from a missing one. The idempotency key is read only from the header (a
+body or query value is ignored). Example (real server, sample menu):
+
+```json
+{"data":{"orderId":"…","orderNumber":"MC-ORD-20261124-D3823878","status":"PAID",
+  "items":[{"lineNumber":1,"name":"Cappuccino","unitPrice":"4.50","quantity":2,"lineTotal":"9.00",…},
+           {"lineNumber":2,"name":"Butter Croissant","unitPrice":"3.50","quantity":1,"lineTotal":"3.50",…}],
+  "subtotal":"12.50","total":"12.50","placedAt":"…","paidAt":"…",
+  "payment":{"paymentId":"…","status":"COMPLETED","statusReason":null,"receiptNumber":"MC-20261124-007D145E",…},
+  "canRetryPayment":false}}
+```
+
+### Tests added (37)
+
+| Test | Tests | Covers |
+|---|---|---|
+| `order.model.OrderTest` | 4 | line order and totals; invalid orders and lines; status transitions (PAID terminal); reconstruction checks |
+| `order.repository.jdbc.JdbcOrderRepositoryTest` | 5 | round trip, only the payment status changes; one order per (customer, key) and per cart; a stale copy never un-pays an order; database checks (line total, PAID fields, total = subtotal); newest first, `FOR UPDATE` lock |
+| `order.service.OrderServicePersistenceTest` | 15 | success with receipt; decline then retry; unknown outcome (no retry, reconciled after resolution); pending resolved as declined then retried; empty cart; unavailable item (nothing changes); historical prices; duplicate key; invalid key / card number write nothing; interruption before the payment (recovered by repeating); interruption after the payment (reconciled, never re-charged); paid order never charged again; ownership; rollback of the order transaction; history newest first |
+| `order.service.OrderConcurrencyTest` | 6 | same key at once → one order, one payment; different keys at once → one order (cart lock); cart additions during checkout never lost; two retries at once → one charge (P4 rule); a late duplicate after payment returns the paid order (**regression**); 8 identical requests at once |
+| `web.OrderApiTest` (MockMvc) | 4 | checkout, confirmation, history, same key, paid-order retry 409; decline → retry, pending → 409; header-only key, card number 400, empty cart 409; ownership 404, 401, 403 |
+| `OrderPersistenceAcrossRestartTest` | 1 | orders, prices, receipts and history survive a restart; the key still finds the order; retry after restart |
+| `cart.model.CartTest` (+1), `web.ApiRequestMapperTest` (+1) | 2 | `markCheckedOut`; `Idempotency-Key` header mapping |
+
+### Defects found and fixed during P5 verification
+
+* **Late duplicate checkout failed instead of returning the paid order.** A duplicate request that had decided to
+  pay (no attempt yet) but reached the payment module after the other request paid was refused by the payment
+  service's own check with a plain `IllegalStateException`, which checkout did not handle (it only handled the
+  database's `PaymentConflictException`). Nothing was charged twice. Fix: when the payment module refuses, decide
+  from the reconciled payments (paid → return the order; pending → 409 "already in progress"). Regression test
+  `aDuplicateCheckoutThatReachesThePaymentAfterTheOrderWasPaidReturnsThePaidOrder` fails before the fix.
+* **A too-lenient test.** The same-key race test accepted any `IllegalStateException` from the losing request, so it
+  also accepted "The cart is empty" (`EmptyCartException`); it now requires the order or "already in progress".
+
+Mutation checks (temporary edits, reverted): without the re-lookup by key after a lost race, the same-key test fails
+("The cart is empty"); paying on every repeated checkout makes the decline-replay test fail (a second charge).
+
+### Verification
+
+| Check | Result |
+|---|---|
+| `mvn clean test`, Java 21.0.13 (local) | 185 run (148 + 37), 0 failures, 0 errors; 4 consecutive full runs passing, and once more after a worker restart |
+| Order, cart and payment concurrency tests repeated | 10 consecutive runs, all passing |
+| Development database `./data/musecafedb` | SHA-256, size and modification time unchanged; with it absent, `./data` is not created |
+| Real HTTP (packaged jar, throwaway file database, sample menu) | 400 without `Idempotency-Key`; paid checkout with receipt; same key → same order; decline → retry → paid; paid retry 409; `tok_error` → `PAYMENT_PENDING`, retry 409; empty cart 409; after a restart all three orders listed with their payments and receipts |
+
+### Architectural notes (unresolved, for review)
+
+* **Staff tools for pending payments are not exposed.** A `PAYMENT_PENDING` order needs
+  `PaymentService.resolvePendingCardPayment`, which exists but has no HTTP route (`PaymentController` is not wired:
+  staff order management is out of scope). Until then an unknown outcome can only be resolved in code.
+* **Checkout answers 200, not 201/402.** `Response` has no "created with body" form; the body carries the outcome.
+* **Checkout locks the menu rows of the cart's items** for the length of the order transaction (deliberate: the
+  prices copied cannot change mid-checkout; lock order is by id). A long-running price change and a checkout of the
+  same item wait for each other briefly.
+* **Repeated checkouts ignore the new cart**: the key identifies the original checkout; a different cart needs a new
+  key (documented behaviour, like most payment APIs).
+* **Reads can write**: `GET /api/orders/{id}` and `GET /api/orders` reconcile and may update an order's status
+  (only when it changes).
+* Order numbers are random (8 hex characters per day); a collision is rejected by the database and surfaces as an
+  error, without a retry.

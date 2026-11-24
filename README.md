@@ -28,7 +28,7 @@ Quick verification from the project root:
 mvn clean test
 ```
 
-Expected: `BUILD SUCCESS` with 31 test classes. Tests run against private in-memory (or `target/`)
+Expected: `BUILD SUCCESS` with 37 test classes. Tests run against private in-memory (or `target/`)
 H2 databases and never touch the development database in `./data`. `PersistenceAcrossRestartTest` registers an account,
 shuts the application down, starts it again on the same database file and checks the account is
 still there. Tables can be inspected in the H2 console (`/h2-console`, JDBC URL
@@ -71,6 +71,19 @@ curl -X POST localhost:8080/api/cart/items -H 'Authorization: Bearer <token>' \
 
 Responses are `{"data": ...}` on success and `{"error": {"status": n, "message": "..."}}` on failure
 (401 when not signed in, 403 when signed in without permission).
+
+P5 adds checkout and orders. Checkout needs an `Idempotency-Key` header (repeat it to retry
+safely) and a simulated card token: `tok_visa` (approved), `tok_decline` (declined),
+`tok_error` (unknown outcome). Card numbers are always rejected.
+
+```bash
+curl -X POST localhost:8080/api/checkout -H 'Authorization: Bearer <token>' \
+  -H 'Idempotency-Key: checkout-001' -H 'Content-Type: application/json' -d '{"cardToken":"tok_visa"}'
+```
+
+```bash
+curl localhost:8080/api/orders -H 'Authorization: Bearer <token>'
+```
 
 ## 1. Install or verify Java 21
 
