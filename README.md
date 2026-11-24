@@ -14,7 +14,7 @@ JSON API and a vanilla HTML/CSS/JavaScript website (served by the same applicati
 | Milestone 2 | Backend API for the customer journey (auth, menu, cart, payments, checkout, orders, dashboard) and end-to-end tests | `phase-2-backend` | done |
 | Milestone 3 | Customer website: F1 architecture and design system; F2 login, registration and dashboard; F3 menu; F4 cart; F5 checkout and order confirmation; F6 order history | `phase-3-frontend` | done |
 | Milestone 4 | Frontend–backend integration and system verification: full-journey and site-audit browser tests, defects fixed | `phase-3-frontend` | done |
-| Milestone 5 | Functional testing and test documentation (Deliverable 5): T1 test matrix, T2 execution and evidence | `phase-3-frontend` | T1 done; T2 done, awaiting review |
+| Milestone 5 | Functional testing and test documentation (Deliverable 5): T1 test matrix, T2 execution and evidence, T3 final report | `phase-3-frontend` | T1–T2 approved; T3 done, awaiting review |
 
 Notes per milestone: [`docs/MILESTONE-1-NOTES.md`](docs/MILESTONE-1-NOTES.md),
 [`docs/MILESTONE-2-NOTES.md`](docs/MILESTONE-2-NOTES.md),
@@ -32,6 +32,7 @@ Notes per milestone: [`docs/MILESTONE-1-NOTES.md`](docs/MILESTONE-1-NOTES.md),
 | [`docs/MILESTONE-2-NOTES.md`](docs/MILESTONE-2-NOTES.md) | Design, schema and verification per phase (P1–P7), new types for the UML update |
 | [`docs/MILESTONE-3-NOTES.md`](docs/MILESTONE-3-NOTES.md) | Website phases (F1–F6), verification and defects found |
 | [`docs/MILESTONE-4-NOTES.md`](docs/MILESTONE-4-NOTES.md) | Integration verification: full journey, site audit, payment safety, security, accessibility, defects fixed |
+| **[`docs/DELIVERABLE-5-FUNCTIONAL-TESTING.md`](docs/DELIVERABLE-5-FUNCTIONAL-TESTING.md)** | **Deliverable 5 final functional testing report**: overview, environment, strategy, all 20 test cases with results, defect DEF-T2-01, traceability, limitations, conclusion |
 | [`docs/FUNCTIONAL-TEST-MATRIX.md`](docs/FUNCTIONAL-TEST-MATRIX.md) | Milestone 5: the 20 functional test cases, traceability and coverage |
 | [`docs/test-evidence/`](docs/test-evidence/README.md) | Milestone 5 test execution evidence: environment, results per suite and per test case, logs, screenshots, limitations, manual checklist |
 | [`docs/PLACEHOLDERS.md`](docs/PLACEHOLDERS.md) | What is still a placeholder or limitation |

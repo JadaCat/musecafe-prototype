@@ -15,7 +15,7 @@ on 2026-11-24, branch `phase-3-frontend`. There are two executions:
 | [`known-limitations.md`](known-limitations.md) | Defect DEF-T2-01 (resolved: observation, root cause, correction, verification), known limitations L-01–L-10, test-coverage limitations C-01–C-06 |
 | [`manual-test-checklist.md`](manual-test-checklist.md) | Six manual scripts (M-01–M-06) with blank fields for a human tester; **not executed** |
 | `logs/` | Execution output (see below) |
-| `screenshots/` | 25 screenshots named by test ID, reduced in size for the repository |
+| `screenshots/` | 27 screenshots named by test ID, reduced in size for the repository |
 
 ## Results at a glance
 
@@ -48,7 +48,12 @@ on 2026-11-24, branch `phase-3-frontend`. There are two executions:
 ## Screenshots
 
 Each file is named `TC-<id>-<what it shows>-<size>.png` (desktop 1280 px wide; tablet 768; mobile shots are
-iPhone 13 at half resolution). Each test ID has one or two screenshots. TC-06 has two screenshots:
+iPhone 13 at half resolution). Screenshots per test ID: one for most cases; two for TC-04, TC-06, TC-14, TC-18 and TC-19; three for TC-08 and
+TC-20. **None for TC-15 and TC-16:** their evidence is the checks in `logs/browser-site-audit.log` (API status codes
+and "Order not found" or staff explanations), which a screenshot would not add to.
+Most come from the original execution. Files ending in `-post-fix-run` come from the post-fix verification, where
+the original capture cut off the relevant part (TC-08, TC-18); `TC-06-cart-at-99-after-fix-desktop.png` shows the
+fix. TC-06 has two screenshots:
 `TC-06-DEF-T2-01-before-fix-desktop.png` (+ wrongly enabled at 99) and `TC-06-cart-at-99-after-fix-desktop.png`
 (+ disabled).
 

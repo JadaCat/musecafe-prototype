@@ -303,7 +303,9 @@ Original execution: 19 Pass, 1 Partially passed (TC-06), 0 Fail.
     cannot be checked out (and says why)", "the server's final check wins: refused, explained, no order".
   * `browser-cart.log`: "empty cart: checkout disabled and explained".
   * Java `OrderServicePersistenceTest` (15/15), `OrderApiTest` (4/4), `PaymentIntegrationTest` (3/3).
-  * Screenshots `TC-08-checkout-blocked-unavailable-item-desktop.png`, `TC-08-cart-empty-checkout-disabled-mobile.png`.
+  * Screenshots `TC-08-checkout-blocked-unavailable-item-desktop.png`, `TC-08-cart-empty-state-mobile.png` (empty
+    cart, original run), `TC-08-cart-empty-checkout-disabled-desktop-post-fix-run.png` (disabled checkout with its
+    reason, post-fix run).
 * **Execution:** Automated-J, N, B.
 
 ## TC-09 — Successful payment
@@ -523,7 +525,8 @@ Original execution: 19 Pass, 1 Partially passed (TC-06), 0 Fail.
   * `browser-menu.log`, `browser-cart.log`, `browser-orders.log`, `browser-auth-dashboard.log`: error state and *Try
     again* checks.
   * Java `ApiRequestMapperTest` (7/7), `ApiGatewayIntegrationTest` (3/3), `AuthApiTest`; Node `api.test.mjs`.
-  * Screenshot `TC-18-menu-server-error-retry-mobile.png`.
+  * Screenshots `TC-18-menu-server-error-mobile.png` (original run),
+    `TC-18-menu-server-error-retry-desktop-post-fix-run.png` (error state with *Try again*, post-fix run).
 * **Execution:** Automated-J, N, B.
 
 ## TC-19 — Unavailable menu items
