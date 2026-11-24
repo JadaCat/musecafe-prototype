@@ -28,6 +28,15 @@ jobs:
       - name: Run tests
         run: mvn -B clean test
 
+      - name: Verify tests did not touch the development database
+        run: |
+          if [ -e data ]; then
+            echo "::error::Automated tests created ./data - they must never use the development database"
+            ls -la data
+            exit 1
+          fi
+          echo "OK: ./data was not created"
+
       - name: Upload Surefire reports
         if: always()
         uses: actions/upload-artifact@v4
