@@ -111,6 +111,17 @@ class StaticFrontendTest {
     }
 
     @Test
+    void menuPageIsPublicAndHasFilterAndAnnouncementRegions() throws Exception {
+        String body = get("/menu.html").body();
+        assertTrue(body.contains("/js/pages/menu.js"), "loads the menu module");
+        assertFalse(body.contains("data-auth=\"required\""), "the menu is public");
+        assertTrue(body.contains("id=\"menu-filters\"") && body.contains("id=\"menu-content\""), "filter and content slots");
+        assertTrue(body.contains("id=\"menu-summary\" class=\"visually-hidden\" role=\"status\""), "filter changes are announced");
+        assertTrue(body.contains("id=\"menu-cart-status\" class=\"menu__cart-status\" aria-live=\"polite\""),
+                "add-to-cart results are announced");
+    }
+
+    @Test
     void stylesheetsScriptsAndAssetsHaveTheRightContentTypes() throws Exception {
         assertContentType("/css/main.css", "text/css");
         assertContentType("/js/api.js", "javascript");
