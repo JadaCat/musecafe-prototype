@@ -4,6 +4,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.musecafe.account.controller.AccountController;
 import com.musecafe.account.controller.AuthController;
 import com.musecafe.account.service.AccountService;
+import com.musecafe.cart.controller.CartController;
 import com.musecafe.menu.controller.MenuController;
 import com.musecafe.middleware.routing.RequestRouter;
 import com.musecafe.middleware.security.AuthenticationManager;
@@ -60,7 +61,8 @@ public class WebApiConfiguration {
 
     @Bean
     public ApiRoutes apiRoutes(RequestRouter requestRouter, AccountController accountController,
-                               AuthController authController, MenuController menuController) {
+                               AuthController authController, MenuController menuController,
+                               CartController cartController) {
         ApiRoutes routes = new ApiRoutes(requestRouter);
         // P1: Login phase of the customer journey.
         routes.register("POST", "/api/accounts", accountController, "register");
@@ -69,6 +71,12 @@ public class WebApiConfiguration {
         routes.register("GET", "/api/me", authController, "me");
         // P2: Menu phase (public).
         routes.register("GET", "/api/menu", menuController, "listMenu");
+        // P3: Cart phase (signed-in customers; the customer is always taken from the session).
+        routes.register("GET", "/api/cart", cartController, "view");
+        routes.register("DELETE", "/api/cart", cartController, "clear");
+        routes.register("POST", "/api/cart/items", cartController, "addItem");
+        routes.register("PUT", "/api/cart/items/{menuItemId}", cartController, "setQuantity");
+        routes.register("DELETE", "/api/cart/items/{menuItemId}", cartController, "removeItem");
         return routes;
     }
 }
