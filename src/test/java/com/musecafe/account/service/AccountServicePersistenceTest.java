@@ -2,6 +2,7 @@ package com.musecafe.account.service;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -16,6 +17,10 @@ import com.musecafe.middleware.security.AuthenticatedPrincipal;
 import com.musecafe.middleware.security.DefaultPasswordHasher;
 import com.musecafe.middleware.security.SessionManager;
 import com.musecafe.support.TestDatabase;
+import java.sql.Connection;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
+import java.sql.SQLException;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
@@ -33,16 +38,26 @@ import java.util.concurrent.TimeoutException;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
-/** The existing, unchanged {@link AccountServiceImpl} running on the real JDBC repository and transaction manager. */
+/**
+ * The existing {@link AccountServiceImpl} (unchanged apart from rolling back on {@code Error} as well) running on the
+ * real JDBC repository and transaction manager.
+ */
 class AccountServicePersistenceTest {
 
     /** Audit logger whose next record() call can be made to fail, to force a rollback after the writes. */
     static final class SwitchableAuditLogger implements AuditLogger {
         volatile boolean failNext;
+        /** If set, the next record() call throws this Error (not a RuntimeException). */
+        volatile Error errorNext;
         final List<AuditEntry> entries = new ArrayList<>();
 
         @Override
         public synchronized void record(AuditEntry entry) {
+            if (errorNext != null) {
+                Error error = errorNext;
+                errorNext = null;
+                throw error;
+            }
             if (failNext) {
                 failNext = false;
                 throw new IllegalStateException("audit store unavailable");
@@ -115,6 +130,43 @@ class AccountServicePersistenceTest {
         assertFalse(repository.existsByEmail("rollback@example.com"), "account row rolled back");
         assertTrue(repository.findAll().isEmpty(), "roles and profile rolled back with it");
         assertFalse(db.transactionManager().isTransactionActive());
+    }
+
+    /**
+     * Regression: an {@link Error} thrown inside a service transaction (here by the audit logger, after the account,
+     * roles and profile were written) used to skip the rollback in {@code AccountServiceImpl.inTransaction}, which
+     * caught only {@code RuntimeException}. The owner transaction stayed bound to the thread with its uncommitted
+     * writes, so the next service call on that thread joined it as a participant: it reported success, but its
+     * commit only decremented the depth and nothing was ever written to the database.
+     */
+    @Test
+    void errorInsideAServiceTransactionRollsBackAndTheNextCallOnTheThreadCommits() throws SQLException {
+        StackOverflowError error = new StackOverflowError("simulated");
+        audit.errorNext = error;
+        assertSame(error, assertThrows(StackOverflowError.class,
+                () -> service.registerCustomer("error@example.com", "pw", "Ann", "Lee", null)),
+                "the original Error propagates unchanged");
+
+        assertFalse(db.transactionManager().isTransactionActive(), "no transaction is left bound to the thread");
+        assertEquals(0, committedAccountsWithEmail("error@example.com"), "the failed registration was not committed");
+
+        service.registerCustomer("next@example.com", "pw", "Bob", "Ray", null);
+        assertEquals(1, committedAccountsWithEmail("next@example.com"),
+                "the next call on the same thread runs in its own transaction and really commits");
+        assertEquals(0, committedAccountsWithEmail("error@example.com"), "the failed registration stays rolled back");
+        assertFalse(db.transactionManager().isTransactionActive());
+    }
+
+    /** Counts COMMITTED rows through an independent connection (never through the service's transaction). */
+    private long committedAccountsWithEmail(String email) throws SQLException {
+        try (Connection connection = db.rawConnection();
+             PreparedStatement ps = connection.prepareStatement("SELECT COUNT(*) FROM USER_ACCOUNTS WHERE EMAIL = ?")) {
+            ps.setString(1, email);
+            try (ResultSet rs = ps.executeQuery()) {
+                rs.next();
+                return rs.getLong(1);
+            }
+        }
     }
 
     @Test
