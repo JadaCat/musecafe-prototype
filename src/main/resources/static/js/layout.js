@@ -5,11 +5,17 @@
  * and <div id="site-footer"></div>. initLayout() fills in the skip link, header, navigation and
  * footer, guards protected pages (<body data-auth="required">) and sends the user to the login page
  * after any 401 from the API client.
+ *
+ * Protected pages stay hidden (css: body[data-auth="required"]:not([data-auth-checked])) until the
+ * guard has passed, so their content never flashes before a redirect.
  */
 import { h, icon, ICONS, replace } from "./ui/dom.js";
 import { button, toast } from "./ui/components.js";
 import { session } from "./session.js";
 import { createApiClient, createEndpoints } from "./api.js";
+import { loginUrl as buildLoginUrl, safeNext } from "./redirect.js";
+
+export { safeNext };
 
 export const UNAUTHORIZED_EVENT = "musecafe:unauthorized";
 
@@ -28,14 +34,9 @@ const NAV = [
     { page: "cart", href: "/cart.html", label: "Cart", auth: true },
 ];
 
-/** Login page URL that returns to the current page afterwards. */
-export function loginUrl(next = location.pathname + location.search) {
-    return `/login.html?next=${encodeURIComponent(next)}`;
-}
-
-/** Only same-site paths are accepted as a post-login destination. */
-export function safeNext(value, fallback = "/dashboard.html") {
-    return typeof value === "string" && value.startsWith("/") && !value.startsWith("//") ? value : fallback;
+/** Login page URL that returns to the current page (or `next`) afterwards. */
+export function loginUrl(next = location.pathname + location.search + location.hash, flags = {}) {
+    return buildLoginUrl(next, flags);
 }
 
 function brandMark() {
@@ -109,7 +110,7 @@ function accountControls(signedIn) {
             /* the session is cleared locally whatever the server says */
         }
         session.clear();
-        location.assign("/");
+        location.assign("/login.html?signedout=1");
     });
     return [name && h("span.site-nav__greeting", { text: `Hello, ${name}` }), signOut];
 }
@@ -135,9 +136,12 @@ export function initLayout() {
     const body = document.body;
     const currentPage = body.dataset.page ?? "";
 
-    if (body.dataset.auth === "required" && !session.isSignedIn()) {
-        location.replace(loginUrl());
-        return false;
+    if (body.dataset.auth === "required") {
+        if (!session.isSignedIn()) {
+            location.replace(loginUrl());
+            return false;
+        }
+        body.dataset.authChecked = "true";
     }
 
     body.prepend(h("a.skip-link", { href: "#main", text: "Skip to content" }));
@@ -146,7 +150,8 @@ export function initLayout() {
 
     window.addEventListener(UNAUTHORIZED_EVENT, () => {
         if (body.dataset.auth === "required") {
-            location.replace(`${loginUrl()}&expired=1`);
+            body.removeAttribute("data-auth-checked");
+            location.replace(loginUrl(undefined, { expired: 1 }));
         } else {
             toast("Your session has ended. Please sign in again.", { tone: "info" });
             document.querySelector(".site-header")?.replaceWith(header(currentPage));

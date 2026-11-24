@@ -193,6 +193,12 @@
     padding-block: var(--space-7);
 }
 
+/* Protected pages stay hidden until layout.js has confirmed a session (it sets data-auth-checked), so their
+   content never flashes before a redirect to the login page. */
+body[data-auth="required"]:not([data-auth-checked]) .site-main {
+    visibility: hidden;
+}
+
 .page-header {
     margin-bottom: var(--space-6);
     max-width: var(--reading-width);
