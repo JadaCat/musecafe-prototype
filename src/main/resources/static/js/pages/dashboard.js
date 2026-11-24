@@ -117,6 +117,7 @@ function recentOrders(orders) {
     const content =
         orders.length === 0
             ? emptyState({
+                level: 3,
                 title: "No orders yet",
                 message: "When you place an order it will appear here with its status and receipt.",
                 iconName: "receipt",

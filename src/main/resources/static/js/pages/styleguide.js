@@ -95,8 +95,8 @@ if (initLayout()) {
         h(
             "div.grid",
             null,
-            emptyState({ title: "Your cart is empty", message: "Pick something from the menu to get started.", iconName: "bag", action: button("Browse the menu", { href: "/menu.html" }) }),
-            errorState({ title: "We couldn't load your orders", message: "We couldn't reach Muse Café. Check your connection and try again.", onRetry: () => toast("Retrying…") }),
+            emptyState({ level: 3, title: "Your cart is empty", message: "Pick something from the menu to get started.", iconName: "bag", action: button("Browse the menu", { href: "/menu.html" }) }),
+            errorState({ level: 3, title: "We couldn't load your orders", message: "We couldn't reach Muse Café. Check your connection and try again.", onRetry: () => toast("Retrying…") }),
         ),
     );
 

@@ -66,25 +66,28 @@ export function skeletonCards(count = 3) {
     );
 }
 
-/** Empty state: nothing to show yet, with an optional call to action. */
-export function emptyState({ title, message, action, iconName = "leaf" }) {
+/**
+ * Empty state: nothing to show yet, with an optional call to action. `level` is the heading level: 2 directly under
+ * the page's h1, 3 inside a section that already has an h2 (so headings never skip a level).
+ */
+export function emptyState({ title, message, action, iconName = "leaf", level = 2 }) {
     return h(
         "div.state",
         null,
         icon(ICONS[iconName] ?? ICONS.leaf, { className: "state__icon" }),
-        h("h3.state__title", { text: title }),
+        h(`h${level}.state__title`, { text: title }),
         message && h("p.state__message", { text: message }),
         action && h("div.state__actions", null, action),
     );
 }
 
-/** Error state for a failed load, with an optional retry. */
-export function errorState({ title = "Something went wrong", message, onRetry }) {
+/** Error state for a failed load, with an optional retry. `level` as for emptyState. */
+export function errorState({ title = "Something went wrong", message, onRetry, level = 2 }) {
     return h(
         "div.state.state--error",
         { role: "alert" },
         icon(ICONS.alert, { className: "state__icon" }),
-        h("h3.state__title", { text: title }),
+        h(`h${level}.state__title`, { text: title }),
         message && h("p.state__message", { text: message }),
         onRetry && h("div.state__actions", null, button("Try again", { variant: "secondary", onClick: onRetry })),
     );

@@ -41,6 +41,22 @@ h2 { font-size: var(--text-2xl); }
 h3 { font-size: var(--text-xl); }
 h4 { font-size: var(--text-lg); }
 
+/* Heading styles for text that is not a heading (e.g. design-system samples, decorative intros). */
+.as-h1, .as-h2, .as-h3, .as-h4, .auth__intro-title {
+    margin: 0 0 var(--space-3);
+    font-family: var(--font-display);
+    font-weight: 600;
+    line-height: var(--leading-tight);
+    color: var(--espresso-900);
+    letter-spacing: -0.01em;
+    text-wrap: balance;
+}
+
+.as-h1 { font-size: var(--text-3xl); }
+.as-h2 { font-size: var(--text-2xl); }
+.as-h3 { font-size: var(--text-xl); }
+.as-h4 { font-size: var(--text-lg); }
+
 p {
     margin: 0 0 var(--space-4);
     text-wrap: pretty;

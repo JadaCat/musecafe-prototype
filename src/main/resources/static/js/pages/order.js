@@ -23,8 +23,11 @@ const els = {
 };
 const retries = createPaymentRetry({ api });
 
+// Order ids are UUIDs; anything else can't be an order, so it is "not found" without asking the server.
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 if (initLayout()) {
-    if (!orderId || !/^[A-Za-z0-9-]{1,64}$/.test(orderId)) {
+    if (!orderId || !UUID_PATTERN.test(orderId)) {
         els.title.textContent = "Order not found";
         replace(els.root, notFound("This link doesn't point to an order."));
     } else {
@@ -46,10 +49,17 @@ async function load({ announce = false, statusNote = null } = {}) {
         return model;
     } catch (error) {
         if (error?.isUnauthorized) return null; // layout.js redirects to the login page, then back here
-        els.title.textContent = error?.isNotFound ? "Order not found" : "Your order";
+        // 404: no such order for this customer (another customer's order looks the same). 400: not a valid order id.
+        const notFoundError = error?.isNotFound || error?.status === 400;
+        els.title.textContent = notFoundError ? "Order not found" : "Your order";
+        if (error?.isForbidden) {
+            els.title.textContent = "Orders are for customer accounts";
+            replace(els.root, errorState({ title: "This page is for customer accounts", message: "You're signed in with a staff account, which has no customer orders." }));
+            return null;
+        }
         replace(
             els.root,
-            error?.isNotFound
+            notFoundError
                 ? notFound("We couldn't find this order in your account.")
                 : errorState({
                     title: error?.isNetwork ? "We couldn't reach Muse Café" : "We couldn't load your order",

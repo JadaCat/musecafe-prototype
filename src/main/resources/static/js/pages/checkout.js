@@ -44,6 +44,10 @@ async function load(checkout) {
     } catch (error) {
         els.root.removeAttribute("aria-busy");
         if (error?.isUnauthorized) return; // layout.js redirects to the login page
+        if (error?.isForbidden) {
+            replace(els.root, errorState({ title: "Checkout is for customer accounts", message: "You're signed in with a staff account, which can't place orders." }));
+            return;
+        }
         replace(
             els.root,
             errorState({
