@@ -16,7 +16,7 @@ integration rules: [`FRONTEND-INTEGRATION.md`](FRONTEND-INTEGRATION.md).
 | Cart | `/cart.html` | signed in | F4 (done) |
 | Checkout | `/checkout.html` | signed in | F5 (done) |
 | Order confirmation | `/order.html?id=<orderId>` | signed in (own orders only) | F5 (done) |
-| Order history | `/orders.html` | signed in | F4 |
+| Order history | `/orders.html` | signed in | F6 (done) |
 | Design-system reference | `/styleguide.html` | public, not in the nav | F1 (done) |
 
 Why multi-page rather than a single-page app with client-side routing:
@@ -39,7 +39,7 @@ src/main/resources/static/
 ├── cart.html                  Shopping cart: quantities, remove, clear (with confirmation), checkout eligibility, F4
 ├── checkout.html              Checkout: order review, demonstration payment, idempotent placement, recovery, F5
 ├── order.html                 Order confirmation: paid / declined (retry) / pending / unpaid, F5
-├── orders.html                Order history: placeholder until a later phase
+├── orders.html                Order history: every order, newest first, linking to order.html, F6
 ├── styleguide.html            Palette, type and every component, for review
 ├── assets/logo.svg            Logo mark and favicon
 ├── css/
@@ -63,6 +63,7 @@ src/main/resources/static/
     ├── checkout-attempt.js    Idempotency keys; the unfinished checkout attempt in sessionStorage (pure, storage injected)
     ├── checkout.js            Demonstration tokens, order outcomes, checkout and payment-retry flows (pure)
     ├── order-model.js         Order → confirmation view model and outcome messages (pure)
+    ├── orders-model.js        GET /api/orders → history rows, statuses and next steps (pure)
     ├── layout.js              Shared shell, the app-wide `api`/`client` instances, auth guard, 401 handling
     ├── ui/dom.js              h() element builder (text only, never innerHTML), icons
     ├── ui/components.js       button, withBusy, orderStatusBadge, paymentStatusBadge, notice, toast,
@@ -70,12 +71,13 @@ src/main/resources/static/
     ├── ui/payment.js          Demonstration payment selector (radio cards; no card fields)
     ├── ui/items-table.js      Items table (stacks into labelled blocks on phones)
     └── pages/                 One module per page: home.js, login.js, dashboard.js, menu.js, cart.js, checkout.js,
-                               order.js, styleguide.js, placeholder.js
+                               order.js, orders.js, styleguide.js
 
 src/test/js/                   Node unit tests (node --test): api, format-session, redirect, auth, dashboard-model,
-                               menu-model, cart-actions, cart-model, cart-editor, checkout-attempt, checkout, order-model
+                               menu-model, cart-actions, cart-model, cart-editor, checkout-attempt, checkout, order-model,
+                               orders-model
 src/test/browser/              Playwright browser tests run against a live app: auth-dashboard.e2e.mjs (F2,
-                               desktop + mobile), menu.e2e.mjs (F3), cart.e2e.mjs (F4) and checkout.e2e.mjs (F5),
+                               desktop + mobile), menu.e2e.mjs (F3), cart.e2e.mjs (F4), checkout.e2e.mjs (F5) and orders.e2e.mjs (F6),
                                desktop + tablet + mobile
 src/test/java/…/web/StaticFrontendTest.java
                                Spring Boot serves every page; every href/src/@import/import resolves; API still answers
@@ -355,6 +357,51 @@ is already visible). Focus moves to the page heading.
 **Direct links.** `/order.html?id=…` while signed out goes to the login page, then back to the order. A malformed or
 foreign id shows "Order not found" without revealing anything.
 
+## Order history (F6)
+
+**Data.** `GET /api/orders` (`OrderController.listOrders` → `OrderServiceImpl.listOrders`):
+
+* returns every order of the signed-in customer, newest first (`ORDER BY CREATED_AT DESC, ID`);
+* has no paging or filtering;
+* gives each order the same shape as `GET /api/orders/{id}`, with unpaid orders reconciled with their payments as
+  they are read;
+* takes the customer from the session only (there is no customer parameter): 401 without a session, 403 for a staff
+  account.
+
+The page keeps the server's order and calculates no money.
+
+**Each order** (`orders-model.js`, rendered by `pages/orders.js`) is an `<article>` with the order number as its
+heading and the item count. It then shows:
+
+* placed time and total;
+* an **order status** badge (Paid / Awaiting payment / Payment pending);
+* a **payment** badge (Completed / Declined / Pending, or "No payment yet");
+* the receipt number, or "Not issued";
+* a *View order* link (`aria-label="View order <number>"`) to the existing `/order.html?id=…`. That page stays the
+  only place for items, receipts, payment retries and the pending explanation.
+
+A short note tells the customer what, if anything, to do. The outcome comes from `classifyOrder` (shared with F5):
+
+| Outcome | Note |
+|---|---|
+| Paid | none |
+| Declined (`AWAITING_PAYMENT`, last payment `FAILED`) | "The payment was declined. Open the order to try the payment again." |
+| Awaiting payment, no attempt | "This order hasn't been paid yet. Open the order to pay for it." |
+| Pending (`PAYMENT_PENDING`) | "We're waiting to hear whether the payment went through. Please don't pay again." (never called failed or retryable) |
+
+**States:**
+
+* Loading: spinner and skeletons with `aria-busy`.
+* Empty: "No orders yet" with *Browse the menu*.
+* Errors: network ("We couldn't reach Muse Café") and server ("We couldn't load your orders") failures, both with
+  *Try again*.
+* Staff account (403): an explanation with no retry.
+* Expired session (401): login, then back to the history.
+* Loading, results ("Showing 3 orders, newest first.") and errors are announced in a visually hidden polite live
+  region.
+
+Nothing is stored in the browser.
+
 ## Design system
 
 The look: a specialty café crossed with a creative studio, with a minimalist, editorial feel and warm colours.
@@ -399,10 +446,11 @@ Payment statuses (`PENDING`, `COMPLETED`, `FAILED`, `VOIDED`, `PARTIALLY_REFUNDE
 
 | What | How |
 |---|---|
-| API client, formatting, session, redirects, auth flows, dashboard model, menu model, add to cart, cart model and editing, checkout attempts, checkout and retry flows, order model | `node --test src/test/js/*.test.mjs`: 130 tests, no dependencies (Node 18+) |
+| API client, formatting, session, redirects, auth flows, dashboard model, menu model, add to cart, cart model and editing, checkout attempts, checkout and retry flows, order model, order history | `node --test src/test/js/*.test.mjs`: 140 tests, no dependencies (Node 18+) |
 | Served by Spring Boot; links resolve; forms and auth markers present; API unaffected | `StaticFrontendTest` in `mvn clean test` |
 | Real-browser flows (login, registration, dashboard, sign-out, expiry, redirects), desktop + mobile | `src/test/browser/auth-dashboard.e2e.mjs` (Playwright), against a running app on a throwaway database |
 | Menu, filters and add to cart in a real browser, desktop + tablet + mobile | `src/test/browser/menu.e2e.mjs` (Playwright), same set-up |
+| Order history with real paid, declined and pending orders; navigation; errors; session expiry | `src/test/browser/orders.e2e.mjs` (Playwright) |
 | Checkout, payment outcomes, retry, recovery after lost answers and refreshes, session expiry, order confirmation | `src/test/browser/checkout.e2e.mjs` (Playwright); needs `H2_JAR` and `DB_URL` like the cart test |
 | Cart in a real browser, desktop + tablet + mobile; unavailable items on the real backend | `src/test/browser/cart.e2e.mjs` (Playwright); with `H2_JAR` and `DB_URL` it marks an item unavailable in the throwaway database (start the app with `;AUTO_SERVER=TRUE`), otherwise it mocks that part |
 
@@ -419,6 +467,10 @@ BASE_URL=http://localhost:18080 node src/test/browser/auth-dashboard.e2e.mjs
 
 ```bash
 BASE_URL=http://localhost:18080 node src/test/browser/menu.e2e.mjs
+```
+
+```bash
+BASE_URL=http://localhost:18080 node src/test/browser/orders.e2e.mjs
 ```
 
 ```bash

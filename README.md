@@ -12,7 +12,7 @@ JSON API and a vanilla HTML/CSS/JavaScript website (served by the same applicati
 | Phase 0 | Maven / Spring Boot scaffold, `/health` | `main` | done |
 | Milestone 1 | Database persistence for accounts; physical JDBC transactions | `phase-1-database-persistence` | done |
 | Milestone 2 | Backend API for the customer journey (auth, menu, cart, payments, checkout, orders, dashboard) and end-to-end tests | `phase-2-backend` | done |
-| Milestone 3 | Customer website: F1 architecture and design system; F2 login, registration and dashboard; F3 menu; F4 cart; F5 checkout and order confirmation | `phase-3-frontend` | F1–F4 done; F5 done, awaiting review |
+| Milestone 3 | Customer website: F1 architecture and design system; F2 login, registration and dashboard; F3 menu; F4 cart; F5 checkout and order confirmation; F6 order history | `phase-3-frontend` | F1–F5 done; F6 done, awaiting review |
 
 Notes per milestone: [`docs/MILESTONE-1-NOTES.md`](docs/MILESTONE-1-NOTES.md),
 [`docs/MILESTONE-2-NOTES.md`](docs/MILESTONE-2-NOTES.md),
@@ -27,7 +27,7 @@ Notes per milestone: [`docs/MILESTONE-1-NOTES.md`](docs/MILESTONE-1-NOTES.md),
 | [`docs/FRONTEND-INTEGRATION.md`](docs/FRONTEND-INTEGRATION.md) | How the website uses the API, same-origin deployment, readiness and open decisions |
 | [`docs/END-TO-END-TESTING.md`](docs/END-TO-END-TESTING.md) | The end-to-end tests, a manual journey with `curl`, recorded results |
 | [`docs/MILESTONE-2-NOTES.md`](docs/MILESTONE-2-NOTES.md) | Design, schema and verification per phase (P1–P7), new types for the UML update |
-| [`docs/MILESTONE-3-NOTES.md`](docs/MILESTONE-3-NOTES.md) | Website phases (F1–F5), verification and defects found |
+| [`docs/MILESTONE-3-NOTES.md`](docs/MILESTONE-3-NOTES.md) | Website phases (F1–F6), verification and defects found |
 | [`docs/PLACEHOLDERS.md`](docs/PLACEHOLDERS.md) | What is still a placeholder or limitation |
 
 ## Quick start
@@ -58,7 +58,7 @@ export JAVA_HOME="$(/usr/libexec/java_home -v 21)"; export PATH="$JAVA_HOME/bin:
 mvn clean test
 ```
 
-Expected: `BUILD SUCCESS`, 218 tests in 42 test classes. Tests use private in-memory (or `target/`) H2 databases
+Expected: `BUILD SUCCESS`, 219 tests in 42 test classes. Tests use private in-memory (or `target/`) H2 databases
 and **never** touch the development database in `./data`; CI fails if a test run creates it.
 
 The website's JavaScript unit tests need only Node.js 18+ (no npm packages):
@@ -68,7 +68,7 @@ node --test src/test/js/*.test.mjs
 ```
 
 GitHub Actions runs both on every push (`.github/workflows/ci.yml`). Playwright browser tests of the sign-in,
-registration, dashboard, menu, cart and checkout flows (`src/test/browser/`) run locally against a running app; see
+registration, dashboard, menu, cart, checkout and order-history flows (`src/test/browser/`) run locally against a running app; see
 [`docs/FRONTEND-ARCHITECTURE.md`](docs/FRONTEND-ARCHITECTURE.md#testing).
 
 ### Run

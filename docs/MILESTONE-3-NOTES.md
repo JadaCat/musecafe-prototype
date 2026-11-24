@@ -451,3 +451,80 @@ The checkout browser test covers, at each size, against the real backend:
 * **A pending (`tok_error`) payment stays pending:** resolution is staff-only and has no HTTP endpoint, as
   documented.
 * **The browser tests run locally** against a live app; CI runs the Node and Java tests.
+
+## F6 — Customer order history
+
+Starts from `fb010ec` (F5, approved). Details: *Order history* in [`FRONTEND-ARCHITECTURE.md`](FRONTEND-ARCHITECTURE.md).
+
+**Scope delivered.**
+
+* `orders.html` (signed in): every order with its number, date placed, order status, payment status, total, receipt
+  (when issued) and a *View order* link to the existing `/order.html?id=…`.
+* Paid, declined, awaiting-payment and pending orders are clearly distinguished. A pending payment is never
+  described as failed or retryable.
+* Loading, empty (with *Browse the menu*), network and server errors with *Try again*, expired session and staff
+  account states, all announced to screen readers.
+* No second order-details implementation: payment retries, pending explanations, receipts and items stay on
+  `order.html`.
+
+**Backend contract confirmed in the code.**
+
+* `GET /api/orders` → `OrderServiceImpl.listOrders(customerId)` → `JdbcOrderRepository.findByCustomer`, ordered by
+  `CREATED_AT DESC, ID` (newest first).
+* There is no paging or filtering. Each element is the full `OrderView`. Unpaid orders are reconciled with their
+  payments when read.
+* The customer comes only from the session (`CustomerIdentity.requireCustomerId`): 401 without a session, 403 for
+  accounts without a customer profile (staff).
+* The order status values are `AWAITING_PAYMENT`, `PAYMENT_PENDING` and `PAID`. Payment statuses are `PENDING`,
+  `COMPLETED`, `FAILED` and the rest, and `payment` is null when nothing was attempted.
+
+No new backend behaviour was needed.
+
+**Backend.** No Java production code, configuration or schema changed.
+
+### Verification
+
+| Check | Result |
+|---|---|
+| `mvn clean test` (Java 21) | 219 tests in 42 classes, 0 failures/errors/skips (218 after F5 + 1 in `StaticFrontendTest`) |
+| `node --test src/test/js/*.test.mjs` | 140/140 (F5's 130 + order history 10) |
+| `orders.e2e.mjs`, Chromium, desktop 1280×900, tablet 768×1024, iPhone 13 | 87/87 checks, run twice, against the packaged jar on a throwaway database |
+| `checkout`, `cart`, `menu`, `auth-dashboard` browser tests on the F6 build | 123/123, 138/138, 131/131, 100/100 |
+| Development database | `data/musecafedb.mv.db` checksum and timestamp unchanged |
+
+The order-history browser test (real orders placed through the API with `tok_visa`, `tok_decline` and `tok_error`)
+covers, at each size:
+
+* **Signed out and empty:** a signed-out visit goes to `/login.html?next=%2Forders.html`. With no orders, the empty
+  state links to the menu, and the result is announced.
+* **One paid order:** number, date, Paid / Completed, the server total and the receipt; "1 order".
+* **Three orders:**
+  * shown in the same newest-first order as `GET /api/orders`; every total equals the server's;
+  * declined: Awaiting payment / Declined, with "Open the order to try the payment again";
+  * pending: Payment pending / Pending, with "Please don't pay again" and no failure or retry wording;
+  * receipts only on the paid order; each link is `/order.html?id=<id>`, named "View order <number>";
+  * article headings; results announced; no overflow; nothing in `localStorage`; no customer id in the URL.
+* **An order with no payment attempt (mocked; customers can't create one through the API):** "No payment yet" and
+  "Open the order to pay".
+* **Navigation:**
+  * keyboard focus (visible ring) and Enter open the declined order on the existing page, with its retry form;
+  * the pending order opens with its explanation and no retry;
+  * the dashboard's *View all orders* opens the history.
+* **States:** loading announced (`aria-busy`). Network and server failures each show their state, and *Try again*
+  recovers. A staff account (mocked 403) gets an explanation with no retry.
+* **Session expiry:** goes to login with `next` and `expired=1`, with the session cleared; signing in returns to the
+  history.
+* **Hygiene:** no JavaScript errors.
+
+### Issues found during F6
+
+None in the application. The new tests passed on their first full run, and the F2–F5 browser suites passed
+unchanged.
+
+### Known limitations (not blocking)
+
+* **The API returns the whole history at once,** so a customer with a very long history gets one long page. Adding
+  paging would need backend support.
+* **There is no filtering by status or date,** because the endpoint doesn't support it.
+* **`placedAt` has no time zone;** it is shown as the café-local time the server sent.
+* **The browser tests run locally** against a live app; CI runs the Node and Java tests.
