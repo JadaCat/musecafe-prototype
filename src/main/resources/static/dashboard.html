@@ -5,21 +5,22 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Dashboard — Muse Café</title>
     <meta name="theme-color" content="#33241b">
+    <meta name="referrer" content="same-origin">
     <link rel="icon" href="/assets/logo.svg" type="image/svg+xml">
     <link rel="stylesheet" href="/css/main.css">
-    <script type="module" src="/js/pages/placeholder.js"></script>
+    <script type="module" src="/js/pages/dashboard.js"></script>
 </head>
 <body data-page="dashboard" data-auth="required">
     <div id="site-header"></div>
 
-    <main id="main" class="site-main" tabindex="-1" data-phase="F2">
+    <main id="main" class="site-main" tabindex="-1">
         <div class="container">
             <header class="page-header">
                 <span class="page-header__eyebrow">Your account</span>
-                <h1>Dashboard</h1>
+                <h1 id="dashboard-title">Your dashboard</h1>
                 <p class="page-header__lead">Your cart, recent orders and account at a glance.</p>
             </header>
-            <div id="screen"></div>
+            <div id="dashboard" aria-live="polite"></div>
         </div>
     </main>
 
