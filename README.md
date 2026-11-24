@@ -12,11 +12,13 @@ JSON API and a vanilla HTML/CSS/JavaScript website (served by the same applicati
 | Phase 0 | Maven / Spring Boot scaffold, `/health` | `main` | done |
 | Milestone 1 | Database persistence for accounts; physical JDBC transactions | `phase-1-database-persistence` | done |
 | Milestone 2 | Backend API for the customer journey (auth, menu, cart, payments, checkout, orders, dashboard) and end-to-end tests | `phase-2-backend` | done |
-| Milestone 3 | Customer website: F1 architecture and design system; F2 login, registration and dashboard; F3 menu; F4 cart; F5 checkout and order confirmation; F6 order history | `phase-3-frontend` | F1–F5 done; F6 done, awaiting review |
+| Milestone 3 | Customer website: F1 architecture and design system; F2 login, registration and dashboard; F3 menu; F4 cart; F5 checkout and order confirmation; F6 order history | `phase-3-frontend` | done |
+| Milestone 4 | Frontend–backend integration and system verification: full-journey and site-audit browser tests, defects fixed | `phase-3-frontend` | done, awaiting review |
 
 Notes per milestone: [`docs/MILESTONE-1-NOTES.md`](docs/MILESTONE-1-NOTES.md),
 [`docs/MILESTONE-2-NOTES.md`](docs/MILESTONE-2-NOTES.md),
-[`docs/MILESTONE-3-NOTES.md`](docs/MILESTONE-3-NOTES.md).
+[`docs/MILESTONE-3-NOTES.md`](docs/MILESTONE-3-NOTES.md),
+[`docs/MILESTONE-4-NOTES.md`](docs/MILESTONE-4-NOTES.md).
 
 ## Documentation
 
@@ -28,6 +30,7 @@ Notes per milestone: [`docs/MILESTONE-1-NOTES.md`](docs/MILESTONE-1-NOTES.md),
 | [`docs/END-TO-END-TESTING.md`](docs/END-TO-END-TESTING.md) | The end-to-end tests, a manual journey with `curl`, recorded results |
 | [`docs/MILESTONE-2-NOTES.md`](docs/MILESTONE-2-NOTES.md) | Design, schema and verification per phase (P1–P7), new types for the UML update |
 | [`docs/MILESTONE-3-NOTES.md`](docs/MILESTONE-3-NOTES.md) | Website phases (F1–F6), verification and defects found |
+| [`docs/MILESTONE-4-NOTES.md`](docs/MILESTONE-4-NOTES.md) | Integration verification: full journey, site audit, payment safety, security, accessibility, defects fixed |
 | [`docs/PLACEHOLDERS.md`](docs/PLACEHOLDERS.md) | What is still a placeholder or limitation |
 
 ## Quick start
@@ -67,9 +70,16 @@ The website's JavaScript unit tests need only Node.js 18+ (no npm packages):
 node --test src/test/js/*.test.mjs
 ```
 
-GitHub Actions runs both on every push (`.github/workflows/ci.yml`). Playwright browser tests of the sign-in,
-registration, dashboard, menu, cart, checkout and order-history flows (`src/test/browser/`) run locally against a running app; see
-[`docs/FRONTEND-ARCHITECTURE.md`](docs/FRONTEND-ARCHITECTURE.md#testing).
+GitHub Actions runs both on every push (`.github/workflows/ci.yml`).
+
+The Playwright browser tests (`src/test/browser/`: the full customer journey, a whole-site audit and the F2–F6 page
+suites) run locally against the packaged application on a throwaway database. They need Playwright with Chromium:
+
+```bash
+tools/run-browser-tests.sh
+```
+
+See [`docs/MILESTONE-4-NOTES.md`](docs/MILESTONE-4-NOTES.md#how-to-run-the-verification).
 
 ### Run
 
@@ -126,7 +136,8 @@ musecafe-prototype/
 ├── pom.xml                         Maven build (Spring Boot 3.3.5, Java 21)
 ├── .github/workflows/ci.yml        Node frontend unit tests; mvn clean test on Java 21; fails if tests create ./data
 ├── docs/                           API reference, frontend integration, testing, milestone notes, placeholders
-├── tools/                          UML-validation scripts (need the D0–D8 PlantUML sources, not in this repository)
+├── tools/                          run-browser-tests.sh (all browser tests on a throwaway database); UML-validation
+│                                   scripts (need the D0–D8 PlantUML sources, not in this repository)
 └── src/
     ├── main/java/com/musecafe/
     │   ├── MuseCafeApplication.java   Spring Boot entry point
@@ -141,5 +152,5 @@ musecafe-prototype/
     │   └── static/                    The website: HTML pages, css/, js/ (ES modules), assets/
     ├── test/java/                     Unit, repository, service, concurrency, HTTP, end-to-end and static-site tests
     ├── test/js/                       Node unit tests for the website's modules (API client, auth, redirects, dashboard, menu, cart)
-    └── test/browser/                  Playwright browser tests (run locally against a live app)
+    └── test/browser/                  Playwright browser tests: full journey, site audit, F2–F6 suites (tools/run-browser-tests.sh)
 ```

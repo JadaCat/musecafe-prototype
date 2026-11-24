@@ -76,7 +76,8 @@ src/main/resources/static/
 src/test/js/                   Node unit tests (node --test): api, format-session, redirect, auth, dashboard-model,
                                menu-model, cart-actions, cart-model, cart-editor, checkout-attempt, checkout, order-model,
                                orders-model
-src/test/browser/              Playwright browser tests run against a live app: auth-dashboard.e2e.mjs (F2,
+src/test/browser/              Playwright browser tests run against a live app (tools/run-browser-tests.sh runs them all):
+                               journey.e2e.mjs and site-audit.e2e.mjs (Milestone 4), auth-dashboard.e2e.mjs (F2,
                                desktop + mobile), menu.e2e.mjs (F3), cart.e2e.mjs (F4), checkout.e2e.mjs (F5) and orders.e2e.mjs (F6),
                                desktop + tablet + mobile
 src/test/java/…/web/StaticFrontendTest.java
@@ -423,6 +424,9 @@ button 6.2, placeholder text 5.0.
   system fonts, so the site makes no external requests. Fluid sizes via `clamp()`.
 * **Spacing**: an 8-step scale (`--space-1` … `--space-8`). Content width is 72rem; reading width is 42rem.
 * **Motion**: short (120–220ms) and subtle; switched off under `prefers-reduced-motion`.
+* **Headings**: one `h1` per page and no skipped levels. The shared empty and error states take a `level` (2 under
+  the page `h1`, 3 inside an `h2` section), and the `.as-h1`…`.as-h4` classes give the heading look to text that is
+  not a heading.
 * **Accessibility**:
   * skip link
   * visible caramel focus ring
@@ -450,12 +454,14 @@ Payment statuses (`PENDING`, `COMPLETED`, `FAILED`, `VOIDED`, `PARTIALLY_REFUNDE
 | Served by Spring Boot; links resolve; forms and auth markers present; API unaffected | `StaticFrontendTest` in `mvn clean test` |
 | Real-browser flows (login, registration, dashboard, sign-out, expiry, redirects), desktop + mobile | `src/test/browser/auth-dashboard.e2e.mjs` (Playwright), against a running app on a throwaway database |
 | Menu, filters and add to cart in a real browser, desktop + tablet + mobile | `src/test/browser/menu.e2e.mjs` (Playwright), same set-up |
+| The complete customer journey with cross-page consistency (Milestone 4) | `src/test/browser/journey.e2e.mjs` |
+| Whole-site audit: navigation and auth state, accessibility rules on every page, security, failures never shown as success (Milestone 4) | `src/test/browser/site-audit.e2e.mjs` (needs `H2_JAR` and `DB_URL`) |
 | Order history with real paid, declined and pending orders; navigation; errors; session expiry | `src/test/browser/orders.e2e.mjs` (Playwright) |
 | Checkout, payment outcomes, retry, recovery after lost answers and refreshes, session expiry, order confirmation | `src/test/browser/checkout.e2e.mjs` (Playwright); needs `H2_JAR` and `DB_URL` like the cart test |
 | Cart in a real browser, desktop + tablet + mobile; unavailable items on the real backend | `src/test/browser/cart.e2e.mjs` (Playwright); with `H2_JAR` and `DB_URL` it marks an item unavailable in the throwaway database (start the app with `;AUTO_SERVER=TRUE`), otherwise it mocks that part |
 
-CI runs the Node tests and `mvn clean test`. The browser test needs Playwright and Chromium, which CI does not
-install; run it locally:
+CI runs the Node tests and `mvn clean test`. The browser tests need Playwright and Chromium, which CI does not
+install. Run them all with `tools/run-browser-tests.sh` (Milestone 4), or one at a time against a running app:
 
 ```bash
 java -jar target/musecafe-prototype-0.1.0-SNAPSHOT.jar --server.port=18080 --spring.datasource.url=jdbc:h2:file:./target/demo-f2/musecafe
