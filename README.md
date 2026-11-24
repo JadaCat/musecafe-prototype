@@ -28,7 +28,7 @@ Quick verification from the project root:
 mvn clean test
 ```
 
-Expected: `BUILD SUCCESS` with 12 test classes. Tests run against private in-memory (or `target/`)
+Expected: `BUILD SUCCESS` with 19 test classes. Tests run against private in-memory (or `target/`)
 H2 databases and never touch the development database in `./data`. `PersistenceAcrossRestartTest` registers an account,
 shuts the application down, starts it again on the same database file and checks the account is
 still there. Tables can be inspected in the H2 console (`/h2-console`, JDBC URL
@@ -52,6 +52,13 @@ curl -X POST localhost:8080/api/auth/login -H 'Content-Type: application/json' \
 
 ```bash
 curl localhost:8080/api/me -H 'Authorization: Bearer <token>'
+```
+
+P2 adds the public menu. On first start the development database is filled with a sample menu
+(`musecafe.sample-data.enabled`; automated tests never load it). Prices are exact strings such as `"4.50"`.
+
+```bash
+curl localhost:8080/api/menu
 ```
 
 Responses are `{"data": ...}` on success and `{"error": {"status": n, "message": "..."}}` on failure

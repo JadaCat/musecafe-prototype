@@ -5,8 +5,8 @@ Branch: `phase-2-backend`, created from `019f560` (the verified end of Milestone
 
 | Phase | Scope | Status |
 |---|---|---|
-| P1 | HTTP adapter and authentication | **Done**, awaiting approval |
-| P2 | Menu persistence | Not started |
+| P1 | HTTP adapter and authentication | Done, approved |
+| P2 | Menu persistence | **Done**, awaiting approval |
 | P3 | Cart | Not started |
 | P4 | Payment persistence and deterministic payment simulation | Not started |
 | P5 | Orders and checkout | Not started |
@@ -45,6 +45,22 @@ Changed existing type: `BaseController` (D1). `requireSession` now throws `Authe
 
 Dependency edges: `web → middleware.routing`, `web → middleware.security` (none new between business packages);
 `account.controller → middleware.security` already existed.
+
+### P2 additions (for D3 menu / D1 / D0)
+
+| Type | Package | Kind | Relationships |
+|---|---|---|---|
+| `JdbcMenuCategoryRepository` | `menu.repository.jdbc` | class, implements `MenuCategoryRepository` | uses `TransactionalJdbcExecutor` |
+| `JdbcMenuItemRepository` | `menu.repository.jdbc` | class, implements `MenuItemRepository` | uses `TransactionalJdbcExecutor` |
+| `MoneyJsonModule` | `web` | Jackson `SimpleModule` | serialises `common.Money` |
+| `MenuModuleConfiguration` | `config` | Spring configuration | wires the menu repositories, `MenuServiceImpl`, `MenuController`, `SampleMenuData` |
+| `SampleMenuData` | `config` | Spring `ApplicationRunner` (development only) | uses `MenuService`, `MenuCategoryRepository`, `TransactionManager` |
+
+Changed existing types (no existing signature changed):
+* `MenuCategory`, `MenuItem` (D3): one new persistence-reconstruction constructor each, as `UserAccount` in
+  Milestone 1.
+* `MenuServiceImpl` (D3): private `inTransaction` also rolls back on `Error`.
+* `AccountCredentialVerifier` (D2): constant-work verification (see *Login timing* below); private field only.
 
 ### Provisional additions for later phases (approved design, not yet implemented)
 
@@ -117,7 +133,103 @@ the journey does not need them.
 
 * Timestamps are `LocalDateTime` (server local time, no zone) across the existing model, so `expiresAt` has no
   offset. Acceptable for the prototype; a later API version could expose UTC instants.
-* `Money` has no JSON serializer yet (it would serialize as `{"amount": …, "zero": …}`). P2 adds one before the menu
-  is exposed.
-* No login rate limiting (prototype). Login timing differs between unknown and known e-mails (no password hash is
-  computed for an unknown one); acceptable for the prototype, noted for hardening.
+* `Money` JSON: resolved in P2 (`MoneyJsonModule`).
+* No login rate limiting (prototype). The login timing difference was resolved in P2 (see below).
+
+## Login timing (assessed and fixed at the start of P2)
+
+`AccountCredentialVerifier.verify` computed a PBKDF2 hash (120,000 iterations) only for an existing, active account,
+so an unknown e-mail or a deactivated account was answered measurably faster than a wrong password: a timing-based
+account-enumeration signal, although the response bodies were already identical.
+
+Fix (one class, private state only): the verifier precomputes one hash of a random value at construction and
+compares against it when no account matches, and the password is checked before the active flag. Every attempt now
+performs exactly **one** password-hash comparison. Outcomes are unchanged: deactivated accounts still never log in.
+
+`AccountCredentialVerifierTest` counts comparisons (deterministic, not timing-based): exactly one for an unknown
+e-mail, a wrong password, a deactivated account and a successful login. It failed before the fix (0 comparisons for
+an unknown e-mail). Residual differences (one indexed lookup, and the extra update on a successful login) are small
+and the success case is visible from the response anyway. Rate limiting remains out of scope.
+
+## P2 — Menu persistence
+
+### Design
+
+* **Tables** (`schema.sql`, idempotent): `MENU_CATEGORIES` and `MENU_ITEMS`. Items reference their category
+  (foreign key, indexed); `PRICE DECIMAL(10,2)` with `CHECK (PRICE > 0)`; `CHECK (ACTIVE OR NOT AVAILABLE)` so a
+  retired item can never be stored as available. Timestamps are `TIMESTAMP(9)`.
+* **Repositories** follow the Milestone 1 pattern: plain JDBC only through `TransactionalJdbcExecutor`, a fresh
+  object per find (reconstruction constructors), `findById` locks the row inside a caller's transaction so
+  read-modify-save sequences are serialised.
+* **`findOrderable`** returns exactly the items for which `MenuItem.isOrderable()` is true (available and active),
+  so the menu listing and `MenuService.isOrderable` (used by the cart in P3) can never disagree. Menu order:
+  category display order, category name, item name.
+* **Money in JSON**: an exact two-decimal string, `"4.50"`, everywhere (a JSON number would be read as a binary
+  double by JavaScript clients). Jackson module only; `Money` is unchanged.
+* **`MenuServiceImpl.inTransaction`** rolls back on `RuntimeException | Error`, like `AccountServiceImpl`.
+* **`GET /api/menu`** maps to the existing public `MenuController.listMenu` action.
+
+### Sample data (development only)
+
+`SampleMenuData` runs at start-up only when `musecafe.sample-data.enabled=true` (main `application.properties`).
+Every automated test runs with `false` (`src/test/resources/config/application.properties`), and
+`MenuApiTest` asserts that the runner bean does not exist in the test context and that no sample item is listed.
+It writes through `MenuService` (validated, audited with no actor) inside one transaction, only when the menu has no
+categories: a restart never duplicates it, existing data is never changed, and a failure part-way leaves nothing.
+
+| Category (display order) | Item | Price | On menu |
+|---|---|---|---|
+| Coffee (1) | Espresso | 3.00 | yes |
+| | Cappuccino | 4.50 | yes |
+| | Flat White | 4.75 | yes |
+| | Cold Brew | 4.25 | yes |
+| Tea & Other Drinks (2) | Matcha Latte | 5.00 | yes |
+| | Chai Latte | 4.75 | yes |
+| | Hot Chocolate | 4.00 | yes |
+| | Pumpkin Spice Latte | 5.25 | **no** (unavailable, demonstrates hiding) |
+| Bakery (3) | Butter Croissant | 3.50 | yes |
+| | Blueberry Muffin | 3.25 | yes |
+| | Almond Biscotti | 2.50 | yes |
+| Light Bites (4) | Avocado Toast | 8.50 | yes |
+| | Caprese Panini | 9.25 | yes |
+
+### Endpoint
+
+| Method | Path | Access | Result |
+|---|---|---|---|
+| GET | `/api/menu` | public | 200, array of `{menuItemId, name, price, categoryName, orderable}` in menu order; other methods 405 |
+
+```json
+{"data":[{"menuItemId":"4199316e-b796-42d5-a94e-7d1bc0ef3b5d","name":"Cappuccino","price":"4.50","categoryName":"Coffee","orderable":true}, ...]}
+```
+
+### Tests added (26)
+
+| Test | Tests | Covers |
+|---|---|---|
+| `account.service.AccountCredentialVerifierTest` | 2 | one hash comparison per attempt in all four cases; outcomes unchanged |
+| `menu.model.MenuReconstructionTest` | 3 | reconstruction keeps identity, state and timestamps; name, price and retired-unavailable rules still apply |
+| `menu.repository.jdbc.JdbcMenuRepositoryTest` | 7 | category and item round trips (exact price, nanosecond timestamps, updates without duplicate rows); ordering; `findActive`; `findOrderable` = `isOrderable`; foreign key and check constraints; rollback; `FOR UPDATE` serialises a competing read-modify-save |
+| `menu.service.MenuServicePersistenceTest` | 5 | listing with category names; price, availability and retirement persisted; invalid changes write nothing; rollback after a late failure; **`Error` regression** (failed before the fix) |
+| `config.SampleMenuDataTest` | 3 | 13 items / 12 listed; idempotent; existing data untouched; failure part-way leaves nothing |
+| `web.MenuApiTest` (MockMvc) | 4 | public, ordered, prices as exact strings, only summary fields; unavailable and retired hidden; invalid token ignored, POST 405; sample data absent from the test context |
+| `web.MoneyJsonModuleTest` | 2 | `"4.50"`, `"3.00"`, `"0.30"`, half-up rounding; the application `ObjectMapper` uses the module |
+
+### Verification
+
+| Check | Result |
+|---|---|
+| `mvn clean test`, Java 21.0.13 (local) | 97 run (71 + 26), 0 failures, 0 errors |
+| Development database `./data/musecafedb` | SHA-256, size and modification time unchanged; with it absent, `./data` is not created |
+| Real HTTP (packaged jar, throwaway file database under `target/`, sample data enabled) | first start: "Sample menu loaded", `GET /api/menu` returns the 12 available items with string prices; restart on the same file: "Menu already has data", identical 12 items; `POST /api/menu` 405 |
+
+### Architectural notes
+
+* `MenuItemSummary` (frozen) carries no description, category id or display order; the menu API therefore shows
+  name, price and category name only. Adding fields would be an additive change if the frontend needs them.
+* `listOrderableItems` looks up the category name once per item (13 small queries for the sample menu, each a short
+  transaction). Fine at prototype scale; an internal optimisation is possible without changing interfaces.
+* `MenuItem.isOrderable` ignores the category's active flag, and `findOrderable` deliberately mirrors it. No service
+  operation deactivates a category today, so this cannot occur through the application.
+* Sample data is enabled by default in the main configuration (the prototype's demo database); a real deployment
+  would set `musecafe.sample-data.enabled=false`.
