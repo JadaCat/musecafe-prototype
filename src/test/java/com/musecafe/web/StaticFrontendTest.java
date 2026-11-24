@@ -132,6 +132,29 @@ class StaticFrontendTest {
     }
 
     @Test
+    void checkoutAndOrderPagesAreProtectedWithLiveRegions() throws Exception {
+        String checkout = get("/checkout.html").body();
+        assertTrue(checkout.contains("/js/pages/checkout.js") && checkout.contains("data-auth=\"required\""), "checkout");
+        assertTrue(checkout.contains("id=\"checkout-status\" class=\"checkout__status\" aria-live=\"polite\""), "checkout announcements");
+        String order = get("/order.html").body();
+        assertTrue(order.contains("/js/pages/order.js") && order.contains("data-auth=\"required\""), "order page");
+        assertTrue(order.contains("id=\"order-status\" class=\"order__status\" aria-live=\"polite\""), "payment outcome announcements");
+    }
+
+    @Test
+    void noPageOrScriptAsksForCardNumbers() throws Exception {
+        try (Stream<Path> files = Files.walk(STATIC_ROOT)) {
+            for (Path file : files.filter(f -> f.toString().endsWith(".html") || f.toString().endsWith(".js")).toList()) {
+                String text = Files.readString(file).toLowerCase();
+                assertFalse(text.contains("cc-number") || text.contains("cc-csc") || text.contains("cc-exp"),
+                        file + " must not contain card-number fields: payments use demonstration tokens only");
+            }
+        }
+        String payment = get("/js/ui/payment.js").body();
+        assertFalse(payment.contains("type: \"text\"") || payment.contains("type=\"text\""), "the payment selector has no free-text field");
+    }
+
+    @Test
     void stylesheetsScriptsAndAssetsHaveTheRightContentTypes() throws Exception {
         assertContentType("/css/main.css", "text/css");
         assertContentType("/js/api.js", "javascript");
