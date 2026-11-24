@@ -724,3 +724,67 @@
     background: rgb(255 250 243 / 0.18);
     color: var(--cream-50);
 }
+
+/* ---------- Quantity input and dialog (F4) ---------- */
+
+.quantity__input {
+    width: 3rem;
+    min-height: 2.75rem;
+    padding: 0.25rem;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    text-align: center;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+}
+
+.quantity__input:hover {
+    border: 0;
+}
+
+.quantity__input:focus {
+    border: 0;
+    box-shadow: var(--shadow-focus);
+    border-radius: var(--radius-sm);
+}
+
+.quantity__input[aria-invalid="true"] {
+    color: var(--color-danger);
+    box-shadow: inset 0 -2px 0 var(--color-danger);
+}
+
+.quantity .icon-btn[disabled] {
+    opacity: 0.35;
+    cursor: not-allowed;
+}
+
+.dialog {
+    width: min(28rem, calc(100% - 2 * var(--gutter)));
+    padding: 0;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
+    background: var(--color-surface);
+    color: var(--color-text);
+    box-shadow: var(--shadow-md);
+}
+
+.dialog::backdrop {
+    background: rgb(36 24 18 / 0.45);
+}
+
+.dialog__body {
+    padding: var(--space-5);
+}
+
+.dialog__title {
+    font-size: var(--text-xl);
+}
+
+.dialog__actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: var(--space-3);
+    margin-top: var(--space-5);
+}
