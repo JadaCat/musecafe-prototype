@@ -106,6 +106,7 @@ stand-ins), `mvn -B clean test`.
 | #1 (`claude/stoic-pasteur-lxowvd`) | `7706a45` | 42 run, 0 failures, 0 errors, 0 skipped | BUILD SUCCESS |
 | #2 (`phase-1-database-persistence`) | `7706a45` | 42 run, 0 failures, 0 errors, 0 skipped | BUILD SUCCESS |
 | #3 (`phase-1-database-persistence`, after review fixes) | `0e9d31f` | 44 run (42 + 2 new regression tests), 0 failures, 0 errors, 0 skipped; `./data` not created | BUILD SUCCESS |
+| #5 (`phase-1-database-persistence`, after the J3 `Error`-handling fixes) | `b9d0738` | 49 run (44 + 1 service and 4 router tests), 0 failures, 0 errors, 0 skipped; `./data` not created | BUILD SUCCESS |
 
 The 42 tests of runs #1 and #2 are all six original test classes, **including the Spring Boot tests
 `PersistenceAcrossRestartTest` and `MuseCafeApplicationTests`**: `JdbcTransactionManagerTest` (14),
