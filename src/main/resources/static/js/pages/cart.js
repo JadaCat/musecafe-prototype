@@ -17,6 +17,10 @@ const els = {
 };
 const editor = createCartEditor({ api });
 let model = null;
+// True from the start of a change until its result has been rendered. A re-render removes the focused quantity
+// field, and the browser then fires that field's "change" event synchronously, mid-render; without this guard that
+// event started a second, overlapping busy cycle that re-enabled the new controls (DEF-T2-01).
+let acting = false;
 
 if (initLayout()) {
     load();
@@ -221,9 +225,10 @@ function summary() {
 /* ---------- Changes ---------- */
 
 function commitTyped(line, input) {
-    // A re-render replaces the inputs; the old (detached) one can still fire "change". Only act on the input that is
-    // on the page, against the line as the server last described it.
-    if (editor.isBusy() || !input.isConnected) return;
+    // A re-render replaces the inputs; the old one can still fire "change" (even before it is detached). Only act on
+    // the input that is on the page, when no other change is in progress, against the line as the server last
+    // described it.
+    if (acting || editor.isBusy() || !input.isConnected) return;
     const current = model?.lines.find((l) => l.id === line.id);
     if (!current) return;
     const value = input.value;
@@ -231,7 +236,16 @@ function commitTyped(line, input) {
 }
 
 async function act(control, action, line, { typed = false } = {}) {
-    if (editor.isBusy()) return; // one change at a time; repeated clicks are ignored
+    if (acting || editor.isBusy()) return; // one change at a time, including its re-render; repeats are ignored
+    acting = true;
+    try {
+        await applyChange(control, action, line, typed);
+    } finally {
+        acting = false;
+    }
+}
+
+async function applyChange(control, action, line, typed) {
     // Remember where the customer was before controls are disabled (disabling can drop focus).
     const focusKey = control?.dataset?.focusKey ?? document.activeElement?.dataset?.focusKey ?? null;
     clearLineError(line);
@@ -288,6 +302,9 @@ function setBusy(on, control) {
             if (el.tagName === "INPUT") el.readOnly = true;
             else el.disabled = true;
         } else {
+            // Only restore controls this busy cycle disabled. Controls rendered after it began (from the server's new
+            // cart) already have the right state and must not be touched.
+            if (!("wasDisabled" in el.dataset)) continue;
             if (el.tagName === "INPUT") el.readOnly = false;
             else el.disabled = el.dataset.wasDisabled === "true";
             delete el.dataset.wasDisabled;
