@@ -394,3 +394,155 @@
         grid-template-columns: 1.4fr 0.7fr 1fr 1.4fr;
     }
 }
+
+/* ---------- Menu (F3) ---------- */
+
+.menu__hint {
+    margin-bottom: var(--space-5);
+}
+
+.menu__toolbar {
+    position: sticky;
+    top: var(--header-height);
+    z-index: 10;
+    margin-inline: calc(var(--gutter) * -1);
+    padding: var(--space-3) var(--gutter);
+    background: rgb(247 240 229 / 0.94);
+    backdrop-filter: blur(6px);
+    border-bottom: 1px solid var(--color-border);
+}
+
+.menu__cart-status:not(:empty) {
+    margin-top: var(--space-4);
+}
+
+.menu__cart-status-inner {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-3);
+}
+
+.menu__cart-status-inner > .notice {
+    flex: 1 1 18rem;
+}
+
+.menu__category {
+    padding-top: var(--space-6);
+    scroll-margin-top: calc(var(--header-height) + 5rem);
+}
+
+.menu__category + .menu__category {
+    margin-top: var(--space-3);
+}
+
+.menu__category-count {
+    font-size: var(--text-sm);
+}
+
+.menu__grid {
+    --grid-min: 15rem;
+    list-style: none;
+    margin: 0;
+    padding: 0;
+}
+
+.menu__grid > li {
+    display: flex;
+}
+
+.menu__grid > li > .card {
+    flex: 1;
+}
+
+#menu-content > .state,
+#menu-content > .loading,
+#menu-content > div > .loading {
+    margin-top: var(--space-6);
+}
+
+.menu-item .card__body {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+}
+
+.menu-item__row {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: var(--space-3);
+}
+
+.menu-item__name {
+    margin: 0;
+    font-size: var(--text-lg);
+}
+
+.menu-item__availability {
+    align-self: flex-start;
+}
+
+.menu-item__note {
+    margin: 0;
+    color: var(--color-text-muted);
+    font-size: var(--text-sm);
+}
+
+.menu-item {
+    scroll-margin-top: calc(var(--header-height) + 6rem);
+}
+
+.menu-item__footer {
+    justify-content: flex-end;
+}
+
+.menu-item__footer .btn {
+    white-space: nowrap;
+}
+
+/* Phones: one scrollable row of filters instead of several wrapped rows under the sticky header. */
+@media (max-width: 45.99rem) {
+    .menu__toolbar .filters {
+        flex-wrap: nowrap;
+        overflow-x: auto;
+        overscroll-behavior-x: contain;
+        scroll-snap-type: x proximity;
+        scrollbar-width: none;
+        /* Room for the focus ring, which overflow would otherwise clip. */
+        margin: -4px;
+        padding: 4px;
+    }
+
+    .menu__toolbar .filters::-webkit-scrollbar {
+        display: none;
+    }
+
+    .menu__toolbar .filters__option {
+        flex: none;
+        scroll-snap-align: start;
+    }
+}
+
+.menu-item--unavailable {
+    background: var(--cream-100);
+    box-shadow: none;
+}
+
+.menu-item--unavailable .menu-item__name,
+.menu-item--unavailable .price {
+    color: var(--color-text-muted);
+}
+
+.menu-item--highlight {
+    border-color: var(--caramel-400);
+    box-shadow: 0 0 0 3px var(--caramel-100), var(--shadow-md);
+}
+
+#menu-content {
+    padding-bottom: var(--space-4);
+}
+
+#menu-content > .menu__category:first-child {
+    padding-top: var(--space-5);
+}

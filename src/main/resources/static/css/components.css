@@ -665,3 +665,62 @@
     gap: var(--space-2) var(--space-4);
     margin-bottom: var(--space-4);
 }
+
+/* ---------- Filter toolbar (F3) ---------- */
+
+.filters {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+}
+
+.filters__option {
+    /* Contains the visually hidden " items" text, which would otherwise escape a scrolling filter row. */
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+    min-height: 2.75rem;
+    padding: 0.45rem 0.6rem 0.45rem 1rem;
+    border: 1px solid var(--cream-300);
+    border-radius: var(--radius-pill);
+    background: var(--color-surface);
+    color: var(--espresso-800);
+    font: inherit;
+    font-size: var(--text-sm);
+    font-weight: 600;
+    cursor: pointer;
+    transition: background var(--duration-fast) var(--ease), border-color var(--duration-fast) var(--ease),
+        color var(--duration-fast) var(--ease);
+}
+
+.filters__option:hover {
+    border-color: var(--espresso-500);
+}
+
+.filters__option:focus-visible {
+    outline: none;
+    box-shadow: var(--shadow-focus);
+}
+
+.filters__option[aria-pressed="true"] {
+    border-color: var(--espresso-800);
+    background: var(--espresso-800);
+    color: var(--cream-50);
+}
+
+.filters__count {
+    min-width: 1.6rem;
+    padding: 0.05rem 0.45rem;
+    border-radius: var(--radius-pill);
+    background: var(--cream-200);
+    color: var(--espresso-800);
+    font-size: var(--text-xs);
+    text-align: center;
+    font-variant-numeric: tabular-nums;
+}
+
+.filters__option[aria-pressed="true"] .filters__count {
+    background: rgb(255 250 243 / 0.18);
+    color: var(--cream-50);
+}
