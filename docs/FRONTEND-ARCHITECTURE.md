@@ -13,7 +13,7 @@ integration rules: [`FRONTEND-INTEGRATION.md`](FRONTEND-INTEGRATION.md).
 | Login / registration | `/login.html?next=…` (`#register` opens registration) | public | F2 (done) |
 | Dashboard | `/dashboard.html` | signed in | F2 (done) |
 | Menu | `/menu.html?category=<slug>` | public (adding to the cart needs a session) | F3 (done) |
-| Cart | `/cart.html` | signed in | F3 |
+| Cart | `/cart.html` | signed in | F4 (done) |
 | Checkout | `/checkout.html` | signed in | F4 |
 | Order confirmation | `/order.html?id=<orderId>` | signed in | F4 |
 | Order history | `/orders.html` | signed in | F4 |
@@ -36,8 +36,9 @@ src/main/resources/static/
 ├── login.html                 Sign-in and registration forms (tabs), F2
 ├── dashboard.html             Customer dashboard, F2
 ├── menu.html                  Café menu with category filters and add to cart, F3
-├── cart.html  checkout.html  order.html  orders.html
-│                              Screen pages: real shell + auth guard, content placeholder until F4
+├── cart.html                  Shopping cart: quantities, remove, clear (with confirmation), checkout eligibility, F4
+├── checkout.html  order.html  orders.html
+│                              Screen pages: real shell + auth guard, content placeholder until later phases
 ├── styleguide.html            Palette, type and every component, for review
 ├── assets/logo.svg            Logo mark and favicon
 ├── css/
@@ -56,16 +57,19 @@ src/main/resources/static/
     ├── dashboard-model.js     GET /api/dashboard → display values (pure)
     ├── menu-model.js          GET /api/menu → categories, filter options, filtering (pure)
     ├── cart-actions.js        Add to cart: availability, sign-in redirect, duplicate-click guard, errors (pure)
+    ├── cart-model.js          Cart view → lines and summary, quantity parsing, checkout eligibility, messages (pure)
+    ├── cart-editor.js         Quantity, remove, clear via the cart API; one request at a time; errors (pure)
     ├── layout.js              Shared shell, the app-wide `api`/`client` instances, auth guard, 401 handling
     ├── ui/dom.js              h() element builder (text only, never innerHTML), icons
     ├── ui/components.js       button, withBusy, orderStatusBadge, paymentStatusBadge, notice, toast,
     │                          loading, skeletonCards, emptyState, errorState
-    └── pages/                 One module per page: home.js, login.js, dashboard.js, menu.js, styleguide.js, placeholder.js
+    └── pages/                 One module per page: home.js, login.js, dashboard.js, menu.js, cart.js, styleguide.js,
+                               placeholder.js
 
 src/test/js/                   Node unit tests (node --test): api, format-session, redirect, auth, dashboard-model,
-                               menu-model, cart-actions
+                               menu-model, cart-actions, cart-model, cart-editor
 src/test/browser/              Playwright browser tests run against a live app: auth-dashboard.e2e.mjs (F2,
-                               desktop + mobile), menu.e2e.mjs (F3, desktop + tablet + mobile)
+                               desktop + mobile), menu.e2e.mjs (F3) and cart.e2e.mjs (F4), desktop + tablet + mobile
 src/test/java/…/web/StaticFrontendTest.java
                                Spring Boot serves every page; every href/src/@import/import resolves; API still answers
 ```
@@ -216,6 +220,69 @@ outcome (the notice inside carries no second live role).
 shows "The menu is being written", with no filters. A network failure shows "We couldn't reach Muse Café"; a server
 failure shows "The menu isn't available right now". Both offer *Try again*.
 
+## Cart (F4)
+
+**Data.** Every cart endpoint returns the whole cart view:
+
+```
+{cartId|null, items: [{menuItemId, name, categoryName, unitPrice, quantity, lineTotal, orderable}],
+ itemCount, subtotal, allItemsOrderable}
+```
+
+* `itemCount` counts units.
+* `subtotal` counts orderable lines only. An unavailable line still carries a `lineTotal` at the current price.
+* `cartId` is null until the first item is added.
+
+**The server is the only state.** The page renders the server's cart, sends one change, and re-renders from the
+response: nothing on screen changes until the server confirms it, and a failed request leaves the cart as it was.
+Money is formatted from the server's strings and never added up in the browser. Nothing is copied to
+`localStorage`.
+
+**Each line** shows the name, "$4.50 each", an Available / Unavailable badge, a quantity control
+(− / number field / +), *Remove* and the line total.
+
+**Quantity rules** (`cart-model.js`, `cart-editor.js`):
+
+| Action | Request | Notes |
+|---|---|---|
+| + | `PUT /api/cart/items/{id}` `{quantity: n + 1}` | Disabled at 99 (`CartItem.MAX_QUANTITY`) and for unavailable lines |
+| − | `PUT … {quantity: n − 1}` | From 1 it sends 0, which removes the line |
+| Typed number, Enter or leaving the field | `PUT … {quantity}` | Whole numbers 0–99 only; anything else is explained under the line and never sent; Escape restores the confirmed value; the same value sends nothing |
+| Remove | `DELETE /api/cart/items/{id}` | |
+| Clear cart | `DELETE /api/cart` | After a modal `<dialog>` confirmation ("Keep my cart" is focused; Escape cancels) |
+
+* **One request at a time** for the whole cart: while a change runs, every control is disabled (`aria-busy` on the
+  cart) and further clicks are ignored. Each response is the full cart, so concurrent requests could let an older
+  answer overwrite a newer one.
+* **Errors:**
+  * 404 (no longer in the cart) or 409 (raising an item that became unavailable): explain, then reload the cart.
+  * 400: the server's message.
+  * Network or 5xx: "…so your cart wasn't changed".
+  * 401: back to the login page via `layout.js`.
+* **Accessibility:**
+  * every control has a name ("Increase quantity of Cappuccino", "Quantity of Cappuccino", "Remove Cappuccino from
+    your cart");
+  * results are announced through one polite live region;
+  * focus stays on the control that was used, or moves to the next sensible place when its line disappears.
+
+**Unavailable lines** have a tinted background, a red *Unavailable* badge and "No longer available, so it can't be
+checked out. Remove it to continue." Their quantity can be lowered or the line removed, but not raised. A warning sits
+above the list, and the summary notes that they are not in the subtotal.
+
+**Checkout eligibility** (`checkoutEligibility`): *Go to checkout* is a link to `/checkout.html` only when the cart
+has items and every line is orderable (`allItemsOrderable`). Otherwise it is a disabled button, and the reason sits
+beneath it: "Your cart is empty. Add something from the menu to check out." or "Some items are no longer available:
+Cold Brew. Remove it to check out." This matches the server, which refuses checkout of an empty cart and of a cart
+with unavailable items (409). The summary also shows the item count, the server subtotal and *Continue shopping*.
+
+**States:**
+
+* **Loading:** spinner with "Loading your cart…" and skeletons.
+* **Empty:** "Your cart is empty" with *Browse the menu*; the summary shows checkout disabled with the reason.
+* **Errors:** "We couldn't reach Muse Café" for network failures and "We couldn't load your cart" for server
+  failures, both with *Try again*.
+* **Staff account (403):** an explanation.
+
 ## Design system
 
 The look: a specialty café crossed with a creative studio, with a minimalist, editorial feel and warm colours.
@@ -260,10 +327,11 @@ Payment statuses (`PENDING`, `COMPLETED`, `FAILED`, `VOIDED`, `PARTIALLY_REFUNDE
 
 | What | How |
 |---|---|
-| API client, formatting, session, redirects, auth flows, dashboard model, menu model, add to cart | `node --test src/test/js/*.test.mjs`: 77 tests, no dependencies (Node 18+) |
+| API client, formatting, session, redirects, auth flows, dashboard model, menu model, add to cart, cart model and editing | `node --test src/test/js/*.test.mjs`: 98 tests, no dependencies (Node 18+) |
 | Served by Spring Boot; links resolve; forms and auth markers present; API unaffected | `StaticFrontendTest` in `mvn clean test` |
 | Real-browser flows (login, registration, dashboard, sign-out, expiry, redirects), desktop + mobile | `src/test/browser/auth-dashboard.e2e.mjs` (Playwright), against a running app on a throwaway database |
 | Menu, filters and add to cart in a real browser, desktop + tablet + mobile | `src/test/browser/menu.e2e.mjs` (Playwright), same set-up |
+| Cart in a real browser, desktop + tablet + mobile; unavailable items on the real backend | `src/test/browser/cart.e2e.mjs` (Playwright); with `H2_JAR` and `DB_URL` it marks an item unavailable in the throwaway database (start the app with `;AUTO_SERVER=TRUE`), otherwise it mocks that part |
 
 CI runs the Node tests and `mvn clean test`. The browser test needs Playwright and Chromium, which CI does not
 install; run it locally:
@@ -279,5 +347,12 @@ BASE_URL=http://localhost:18080 node src/test/browser/auth-dashboard.e2e.mjs
 ```bash
 BASE_URL=http://localhost:18080 node src/test/browser/menu.e2e.mjs
 ```
+
+```bash
+BASE_URL=http://localhost:18080 H2_JAR=$HOME/.m2/repository/com/h2database/h2/2.2.224/h2-2.2.224.jar DB_URL="jdbc:h2:file:$PWD/target/demo-f2/musecafe;AUTO_SERVER=TRUE" node src/test/browser/cart.e2e.mjs
+```
+
+For the cart test, start the application with `"--spring.datasource.url=jdbc:h2:file:./target/demo-f2/musecafe;AUTO_SERVER=TRUE"`.
+The script refuses a `DB_URL` outside `target/`.
 
 To view the site locally, run the application (see the README) and open `http://localhost:8080/`.

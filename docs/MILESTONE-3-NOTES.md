@@ -250,3 +250,101 @@ The menu browser test covers, at each size:
   responses and the real 409 behaviour.
 * The API has no item descriptions or images, so the cards show name, price and availability only.
 * The browser tests are run locally against a live app; CI runs the Node and Java tests.
+
+## F4 — Shopping cart
+
+Starts from `fcb7429` (F3, approved). Details: *Cart* in [`FRONTEND-ARCHITECTURE.md`](FRONTEND-ARCHITECTURE.md).
+
+**Scope delivered.**
+
+* `cart.html` (signed in): each line's name, unit price, quantity, line total and availability; the summary shows
+  total quantity, the server subtotal, *Go to checkout* and *Continue shopping*.
+* Quantity:
+  * + and − buttons, and a typed number committed with Enter or by leaving the field;
+  * 0 removes the line;
+  * the 0–99 limit is enforced, with explanations; invalid input is never sent.
+* *Remove* per line, and *Clear cart* after a modal confirmation.
+* One request at a time. The screen updates only from the server's response.
+* Unavailable lines are marked and explained. They can be lowered or removed but not raised, and they block checkout.
+* Checkout is a link to `/checkout.html` only when it's allowed; otherwise a disabled button with the reason.
+* Loading, empty, error (network or server) with retry, and feedback after every update, removal and clear.
+
+**Not in scope (by instruction).** Payment, checkout processing, order confirmation and order history.
+
+**API contract confirmed in the code (`CartView`, `CartServiceImpl`).**
+
+* An unavailable line keeps a `lineTotal` but is left out of `subtotal`.
+* `PUT /api/cart/items/{id}` accepts 0–99 (0 removes), returns 404 for an item not in the cart, and 409 only when
+  *raising* an unavailable line (lowering is always allowed).
+* Adding past 99 is a 400.
+* `DELETE /api/cart` with no open cart returns the empty view.
+
+**Backend.** No Java production code, configuration or schema changed.
+
+### Verification
+
+| Check | Result |
+|---|---|
+| `mvn clean test` (Java 21) | 216 tests in 42 classes, 0 failures/errors/skips (215 after F3 + 1 in `StaticFrontendTest`) |
+| `node --test src/test/js/*.test.mjs` | 98/98 (F3's 77 + cart model 10, cart editing 11) |
+| `cart.e2e.mjs`, Chromium, desktop 1280×900, tablet 768×1024, iPhone 13 | 138/138 checks, run 3 times on the final build, against the packaged jar on a throwaway database |
+| `menu.e2e.mjs` and `auth-dashboard.e2e.mjs` on the F4 build | 131/131 and 100/100 |
+| Development database | `data/musecafedb.mv.db` checksum and timestamp unchanged |
+
+**Unavailable items were tested on the real backend.** The test marked Cold Brew unavailable directly in the
+throwaway H2 database (`AUTO_SERVER` mode; the script refuses any database outside `target/`), then restored it. So
+these behaviours are real, not mocked:
+
+* the server excluded the line from the subtotal;
+* raising it was impossible;
+* lowering and removing it worked;
+* `POST /api/checkout` was refused with 409 while it was in the cart.
+
+The cart browser test covers, at each size:
+
+* **Access and empty cart:** the login redirect; the empty-cart state; checkout disabled with "Your cart is empty"
+  at $0.00.
+* **Adding from the menu:** two items added on the menu, then *View cart*. Each line shows name, "$4.50 each",
+  quantity 1, the server's line total and Available; the summary shows "2 items" and the server subtotal; checkout
+  links to `/checkout.html`.
+* **Accessible names:** every control has one.
+* **Quantity changes:**
+  * + by keyboard sends one PUT and keeps focus, and the change is announced;
+  * typing 5 + Enter updates the server; the field has a visible focus ring;
+  * "abc", "100" and "-1" are explained and never sent; Escape restores the value;
+  * − lowers the quantity.
+* **Busy state:** during a slow update, extra + and Remove clicks send nothing (one request, cart `aria-busy`,
+  controls disabled).
+* **Failures:** a failed update (500) leaves the quantity unchanged and says so. A 409 explains and reloads.
+* **Removal:** *Remove* deletes on the server, announces it, updates the summary and keeps focus. Typing 0 removes
+  the last item and shows the empty cart.
+* **Clear cart:** the dialog opens with "removes all 3 items" and focus on "Keep my cart". Escape and "Keep my cart"
+  cancel with no request; confirming sends `DELETE /api/cart` and the clear is announced.
+* **Unavailable items (real backend):**
+  * badge and note; + disabled;
+  * the subtotal equals the server's, which excludes the line;
+  * checkout is disabled with the reason naming Cold Brew; the server refuses checkout (409);
+  * the line can still be lowered; after removing it, checkout is a link again.
+* **Checkout navigation:** *Go to checkout* opens `/checkout.html`.
+* **States:** loading indicator; server error state with *Try again*; offline state.
+* **Hygiene:** no horizontal overflow; `localStorage` empty (only the session in `sessionStorage`); no JavaScript
+  errors.
+
+### Issues found and fixed during F4
+
+1. **Typed quantities were silently truncated.** The field had `maxlength="2"`, so typing "100" became "10" and was
+   sent. The cap was removed, and validation now explains the 0–99 limit (found by the browser test).
+2. **A detached quantity field could commit twice.** After typing 0 removed a line, the old field's late `change`
+   event sent a second PUT for the removed item. The server's 404 then replaced "was removed" with a "refreshed"
+   warning. Commits now ignore detached fields and always use the line as the server last described it (found by
+   the browser test).
+3. **Focus could be lost on removal.** Controls are disabled while a request runs, which can drop focus. The page
+   now remembers which control was used before going busy and restores focus to it or near it.
+4. **An unavailable first line's tint showed past the list's rounded corners.** It is now clipped.
+5. **The browser test checked a 409 reload before it had finished.** It now waits for it (a test-only fix).
+
+### Known limitations (not blocking)
+
+* Unavailable lines can only arise when the menu changes. Customers can't cause it, so the test sets it up in the
+  throwaway database.
+* The browser tests are run locally against a live app; CI runs the Node and Java tests.
