@@ -13,7 +13,8 @@ JSON API and a vanilla HTML/CSS/JavaScript website (served by the same applicati
 | Milestone 1 | Database persistence for accounts; physical JDBC transactions | `phase-1-database-persistence` | done |
 | Milestone 2 | Backend API for the customer journey (auth, menu, cart, payments, checkout, orders, dashboard) and end-to-end tests | `phase-2-backend` | done |
 | Milestone 3 | Customer website: F1 architecture and design system; F2 login, registration and dashboard; F3 menu; F4 cart; F5 checkout and order confirmation; F6 order history | `phase-3-frontend` | done |
-| Milestone 4 | Frontend–backend integration and system verification: full-journey and site-audit browser tests, defects fixed | `phase-3-frontend` | done, awaiting review |
+| Milestone 4 | Frontend–backend integration and system verification: full-journey and site-audit browser tests, defects fixed | `phase-3-frontend` | done |
+| Milestone 5 | Functional testing and test documentation (Deliverable 5): T1 test matrix, T2 execution and evidence | `phase-3-frontend` | T1 done; T2 done, awaiting review |
 
 Notes per milestone: [`docs/MILESTONE-1-NOTES.md`](docs/MILESTONE-1-NOTES.md),
 [`docs/MILESTONE-2-NOTES.md`](docs/MILESTONE-2-NOTES.md),
@@ -31,6 +32,8 @@ Notes per milestone: [`docs/MILESTONE-1-NOTES.md`](docs/MILESTONE-1-NOTES.md),
 | [`docs/MILESTONE-2-NOTES.md`](docs/MILESTONE-2-NOTES.md) | Design, schema and verification per phase (P1–P7), new types for the UML update |
 | [`docs/MILESTONE-3-NOTES.md`](docs/MILESTONE-3-NOTES.md) | Website phases (F1–F6), verification and defects found |
 | [`docs/MILESTONE-4-NOTES.md`](docs/MILESTONE-4-NOTES.md) | Integration verification: full journey, site audit, payment safety, security, accessibility, defects fixed |
+| [`docs/FUNCTIONAL-TEST-MATRIX.md`](docs/FUNCTIONAL-TEST-MATRIX.md) | Milestone 5: the 20 functional test cases, traceability and coverage |
+| [`docs/test-evidence/`](docs/test-evidence/README.md) | Milestone 5 test execution evidence: environment, results per suite and per test case, logs, screenshots, limitations, manual checklist |
 | [`docs/PLACEHOLDERS.md`](docs/PLACEHOLDERS.md) | What is still a placeholder or limitation |
 
 ## Quick start
@@ -72,8 +75,9 @@ node --test src/test/js/*.test.mjs
 
 GitHub Actions runs both on every push (`.github/workflows/ci.yml`).
 
-The Playwright browser tests (`src/test/browser/`: the full customer journey, a whole-site audit and the F2–F6 page
-suites) run locally against the packaged application on a throwaway database. They need Playwright with Chromium:
+The Playwright browser tests (`src/test/browser/`: the full customer journey, a whole-site audit, the F2–F6 page
+suites, and the Milestone 5 coverage-gap and lifecycle suites) run locally against the packaged application on a
+throwaway database. They need Playwright with Chromium:
 
 ```bash
 tools/run-browser-tests.sh

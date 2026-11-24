@@ -1,0 +1,68 @@
+# Test evidence — Milestone 5 (CEN 4021 Deliverable 5)
+
+Evidence from executing the 20-case functional test matrix ([`../FUNCTIONAL-TEST-MATRIX.md`](../FUNCTIONAL-TEST-MATRIX.md))
+on 2026-11-24. The application code is identical to baseline commit `79b330b` (branch `phase-3-frontend`).
+
+| File | Contents |
+|---|---|
+| [`environment.md`](environment.md) | Date and times, OS, Java, Maven, Node, browser, commit, database configuration |
+| [`automated-test-results.md`](automated-test-results.md) | Per-suite counts (tests, passed, failed, skipped) with log links |
+| [`functional-test-results.md`](functional-test-results.md) | **The 20 test cases:** objective, preconditions, procedure, expected and actual results, status, evidence, execution type |
+| [`known-limitations.md`](known-limitations.md) | Defect DEF-T2-01, known limitations L-01–L-10, test-coverage limitations C-01–C-06 |
+| [`manual-test-checklist.md`](manual-test-checklist.md) | Six manual scripts (M-01–M-06) with blank fields for a human tester; **not executed** |
+| `logs/` | Execution output (see below) |
+| `screenshots/` | 24 screenshots named by test ID, reduced in size for the repository |
+
+## Results at a glance
+
+| Suite | Result |
+|---|---|
+| Java (`mvn -B clean test`) | 219 tests: 219 passed, 0 failed, 0 skipped |
+| JavaScript (`node --test`) | 140 tests: 140 passed, 0 failed, 0 skipped |
+| Browser (`tools/run-browser-tests.sh`, 9 suites) | 830 checks: 827 passed, **3 failed** (DEF-T2-01, the same check at three sizes) |
+| Functional test cases | 19 Pass, 1 Partially passed (TC-06), 0 Fail |
+
+## Logs
+
+| File | Produced by | Test IDs |
+|---|---|---|
+| `logs/java-maven-summary.txt` | `mvn -B clean test` (per-class Surefire summary) | All (Java level) |
+| `logs/javascript-node-tests.txt` | `node --test --test-reporter=spec src/test/js/*.test.mjs` | All (unit level) |
+| `logs/browser-runner-summary.txt` | `tools/run-browser-tests.sh` | All browser suites |
+| `logs/browser-journey.log` | `journey.e2e.mjs` | TC-01, 02, 04–07, 09, 10, 14, 17, 20 |
+| `logs/browser-site-audit.log` | `site-audit.e2e.mjs` | TC-03, 15, 16, 18 (and accessibility) |
+| `logs/browser-auth-dashboard.log` | `auth-dashboard.e2e.mjs` | TC-01, 02, 03, 14 |
+| `logs/browser-menu.log` | `menu.e2e.mjs` | TC-04, 05, 18, 19 |
+| `logs/browser-cart.log` | `cart.e2e.mjs` | TC-06, 07, 08, 18, 19 |
+| `logs/browser-checkout.log` | `checkout.e2e.mjs` | TC-08–13, 15, 19 |
+| `logs/browser-orders.log` | `orders.e2e.mjs` | TC-12, 14, 18 |
+| `logs/browser-coverage-gaps.log` | `coverage-gaps.e2e.mjs` (new in T2) | TC-01 (observation), 06, 14, 19 |
+| `logs/browser-lifecycle.log` | `lifecycle.e2e.mjs` (new in T2) | TC-03 (genuine expiry), TC-17 (restart) |
+
+## Screenshots
+
+Each file is named `TC-<id>-<what it shows>-<size>.png` (desktop 1280 px wide; tablet 768; mobile shots are
+iPhone 13 at half resolution). Each test ID has one or two screenshots. TC-06's screenshot shows defect DEF-T2-01:
+the + button is enabled at 99.
+
+## Reproducing
+
+```bash
+mvn -B clean test
+```
+
+```bash
+node --test src/test/js/*.test.mjs
+```
+
+```bash
+tools/run-browser-tests.sh
+```
+
+The browser runner builds the jar, uses throwaway databases under `target/` (never `./data`) and needs Playwright with
+Chromium. Raw logs and full-size screenshots are written to `target/browser-tests/`. They are not committed; this
+folder holds the curated copies.
+
+**Not included on purpose:** database files, the full Maven console output, session tokens and full-size
+screenshots. The logs contain only made-up `@example.com` test accounts and order numbers from the disposable
+database.

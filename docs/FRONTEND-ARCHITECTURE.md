@@ -456,6 +456,8 @@ Payment statuses (`PENDING`, `COMPLETED`, `FAILED`, `VOIDED`, `PARTIALLY_REFUNDE
 | Menu, filters and add to cart in a real browser, desktop + tablet + mobile | `src/test/browser/menu.e2e.mjs` (Playwright), same set-up |
 | The complete customer journey with cross-page consistency (Milestone 4) | `src/test/browser/journey.e2e.mjs` |
 | Whole-site audit: navigation and auth state, accessibility rules on every page, security, failures never shown as success (Milestone 4) | `src/test/browser/site-audit.e2e.mjs` (needs `H2_JAR` and `DB_URL`) |
+| Coverage gaps: unavailable items on the real menu, the 99-unit limit, the dashboard's five-order limit, API validation observation (Milestone 5) | `src/test/browser/coverage-gaps.e2e.mjs` (needs `H2_JAR` and `DB_URL`) |
+| Genuine session expiry and persistence across an application restart (Milestone 5) | `src/test/browser/lifecycle.e2e.mjs` (starts and stops its own jar on port 18081) |
 | Order history with real paid, declined and pending orders; navigation; errors; session expiry | `src/test/browser/orders.e2e.mjs` (Playwright) |
 | Checkout, payment outcomes, retry, recovery after lost answers and refreshes, session expiry, order confirmation | `src/test/browser/checkout.e2e.mjs` (Playwright); needs `H2_JAR` and `DB_URL` like the cart test |
 | Cart in a real browser, desktop + tablet + mobile; unavailable items on the real backend | `src/test/browser/cart.e2e.mjs` (Playwright); with `H2_JAR` and `DB_URL` it marks an item unavailable in the throwaway database (start the app with `;AUTO_SERVER=TRUE`), otherwise it mocks that part |
