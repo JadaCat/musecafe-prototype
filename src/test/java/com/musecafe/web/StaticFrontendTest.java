@@ -155,6 +155,16 @@ class StaticFrontendTest {
     }
 
     @Test
+    void orderHistoryPageIsProtectedWithAnnouncements() throws Exception {
+        String body = get("/orders.html").body();
+        assertTrue(body.contains("/js/pages/orders.js"), "loads the order history module");
+        assertTrue(body.contains("data-auth=\"required\""), "order history needs a session");
+        assertTrue(body.contains("id=\"orders-status\" class=\"visually-hidden\" aria-live=\"polite\""),
+                "loading, results and errors are announced");
+        assertFalse(body.contains("placeholder.js"), "no longer a placeholder");
+    }
+
+    @Test
     void stylesheetsScriptsAndAssetsHaveTheRightContentTypes() throws Exception {
         assertContentType("/css/main.css", "text/css");
         assertContentType("/js/api.js", "javascript");
