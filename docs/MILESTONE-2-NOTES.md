@@ -9,8 +9,8 @@ Branch: `phase-2-backend`, created from `019f560` (the verified end of Milestone
 | P2 | Menu persistence | Done, approved |
 | P3 | Cart | Done, approved |
 | P4 | Payment persistence and deterministic payment simulation | Done, approved (uniqueness corrected in P3, see below) |
-| P5 | Orders and checkout | **Done**, awaiting approval |
-| P6 | Dashboard | Not started |
+| P5 | Orders and checkout | Done, approved (one race corrected in P6, see below) |
+| P6 | Dashboard | **Done**, awaiting approval |
 | P7 | End-to-end journey tests and documentation | Not started |
 
 Approved decisions: Order/Cart design used provisionally; Spring MVC adapter in front of the unchanged
@@ -116,6 +116,18 @@ Changed existing types (additive only): `Cart.markCheckedOut()`; `CartService.ch
 `CartController` now takes `CustomerIdentity` instead of `AccountService` (same behaviour, shared helper);
 `ApiRequestMapper` maps the `Idempotency-Key` header. New D0 edges: `order → cart`, `order → menu`,
 `order → payment`, `order → account` (controller only). `payment` still does not depend on `order`.
+
+### P6 additions (new `dashboard` package)
+
+| Type | Package | Kind | Relationships |
+|---|---|---|---|
+| `DashboardView` (`Account`, `CartSummary`, `RecentOrder`) | `dashboard` | records | built from `AccountSummary`, `CartView`, `OrderView` |
+| `DashboardService` | `dashboard` | class | uses `AccountService`, `CartService`, `OrderService` (read only) |
+| `DashboardController` | `dashboard` | class, extends `BaseController` | uses `DashboardService`, `CustomerIdentity` |
+| `DashboardModuleConfiguration` | `config` | Spring configuration | wires the dashboard |
+
+Changed existing type (additive): `OrderService.listRecentOrders(customerId, limit)`; `listOrders` now delegates to
+it. New D0 edges: `dashboard → account`, `dashboard → cart`, `dashboard → order`. No new tables.
 
 ### Provisional additions for later phases (approved design, not yet implemented)
 
@@ -614,3 +626,74 @@ Mutation checks (temporary edits, reverted): without the re-lookup by key after 
   (only when it changes).
 * Order numbers are random (8 hex characters per day); a collision is rejected by the database and surfaces as an
   error, without a retry.
+
+## P6 — Customer dashboard
+
+### Design
+
+`GET /api/dashboard` combines three existing reads and adds no business logic and no tables:
+
+| Section | Source | Fields |
+|---|---|---|
+| `account` | `AccountService.getAccountSummary` | `customerId`, `name` (full name), `email` |
+| `cart` | `CartService.getCart` (current prices; nothing is created) | `cartId` (null without an open cart), `itemCount`, `subtotal` (orderable lines), `allItemsOrderable` |
+| `recentOrders` | `OrderService.listRecentOrders(customer, 5)` (each order reconciled with its payments, as everywhere else) | `orderId`, `orderNumber`, `status`, `total`, `placedAt`, `receiptNumber` (null unless paid) |
+
+`listRecentOrders` limits **before** reconciling and reading payments, so the dashboard reconciles at most five
+orders; `listOrders` is now `listRecentOrders(customer, MAX)` and keeps its behaviour.
+
+Access: a signed-in session (401 otherwise) with the `CUSTOMER` role and a customer profile (403 otherwise, through
+`CustomerIdentity`). The account and customer come only from the session; no request parameter is read (tested:
+a `customerId` in the query string is ignored). Money is the usual exact two-decimal string.
+
+### Example (real server, sample menu)
+
+```json
+{"data":{
+  "account":{"customerId":"c90edd55-d43b-4d83-8a69-ef034270179d","name":"Dana Demo","email":"dana.demo@example.com"},
+  "cart":{"cartId":"c69b9a6e-fb36-4d8c-b214-e525554d6d50","itemCount":3,"subtotal":"12.25","allItemsOrderable":true},
+  "recentOrders":[
+    {"orderId":"106b2124-…","orderNumber":"MC-ORD-20261124-74E36409","status":"AWAITING_PAYMENT","total":"5.00",
+     "placedAt":"2026-11-24T03:36:56.074480176","receiptNumber":null},
+    {"orderId":"8924e141-…","orderNumber":"MC-ORD-20261124-8B893D62","status":"PAID","total":"9.50",
+     "placedAt":"2026-11-24T03:36:55.998108404","receiptNumber":"MC-20261124-7A1B560E"}]}}
+```
+
+A new customer gets `"cart":{"cartId":null,"itemCount":0,"subtotal":"0.00","allItemsOrderable":true}` and
+`"recentOrders":[]`.
+
+### Tests added (11)
+
+| Test | Tests | Covers |
+|---|---|---|
+| `dashboard.DashboardServiceTest` | 6 | new customer (empty cart, no orders, no cart created); cart summary with several items and after an item becomes unavailable; five most recent of six orders, newest first, receipts only when paid; status after payment reconciliation (pending → resolved → PAID); isolation between customers; staff and administrator accounts (no profile) refused |
+| `web.DashboardApiTest` (MockMvc) | 4 | empty dashboard JSON; money as exact strings and only the summary fields; 401 (no / invalid token, `WWW-Authenticate`) and 403 (manager); a `customerId` in the request is ignored, each customer sees only their own data |
+| `order.service.OrderServicePersistenceTest` (+assertions) | — | `listRecentOrders` limit and validation |
+| `order.service.OrderConcurrencyTest` (+1) | 1 | P5 regression, see below |
+
+### P5 correction found while running the P6 suite
+
+`OrderConcurrencyTest.twoSimultaneousCheckoutsWithTheSameKey…` failed once. When a payment attempt was refused because
+another attempt was pending, checkout checked "is the order paid?" and then "is a payment still open?"; if the other
+attempt completed between those two reads, neither matched and the raw refusal ("already has an open payment")
+reached the duplicate request instead of its paid order. Nothing was charged twice. Fix: check "still open" first,
+then reconcile (payments only move forward, so this order cannot miss the transition); if the other attempt finished
+without success, say so explicitly. `aRefusedPaymentWhoseCompetitorCompletesMeanwhileReturnsThePaidOrder` completes
+the competing attempt exactly in that window and fails with the P5 order of checks.
+
+### Verification
+
+| Check | Result |
+|---|---|
+| `mvn clean test`, Java 21.0.13 (local) | 196 run (185 + 11), 0 failures, 0 errors; 4 consecutive full runs |
+| Order, cart and payment concurrency tests repeated | 10 consecutive runs (and 15 runs of the order tests after the fix) |
+| Development database `./data/musecafedb` | SHA-256, size and modification time unchanged; with it absent, `./data` is not created |
+| Real HTTP (packaged jar, throwaway database, sample menu) | new customer: valid empty dashboard; after a paid and a declined order and a new cart: cart summary and both orders newest first, receipt only on the paid one; no token: 401 |
+
+### Architectural notes
+
+* The dashboard reconciles up to five orders on each request (it may update their stored status, only on a
+  change), and reads the menu once per cart line, as the cart and order reads already do.
+* `placedAt` is the server's local time without a zone (`LocalDateTime`, as everywhere in the model).
+* The repository still loads all of a customer's orders before the limit is applied (the payment work is limited);
+  a `LIMIT` query would be an internal optimisation for long order histories.
