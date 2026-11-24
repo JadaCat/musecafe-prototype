@@ -3,23 +3,25 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Order confirmation — Muse Café</title>
+    <title>Your order — Muse Café</title>
     <meta name="theme-color" content="#33241b">
+    <meta name="referrer" content="same-origin">
     <link rel="icon" href="/assets/logo.svg" type="image/svg+xml">
     <link rel="stylesheet" href="/css/main.css">
-    <script type="module" src="/js/pages/placeholder.js"></script>
+    <script type="module" src="/js/pages/order.js"></script>
 </head>
 <body data-page="order" data-auth="required">
     <div id="site-header"></div>
 
-    <main id="main" class="site-main" tabindex="-1" data-phase="F4">
+    <main id="main" class="site-main" tabindex="-1">
         <div class="container">
             <header class="page-header">
-                <span class="page-header__eyebrow">Thank you</span>
-                <h1>Order confirmation</h1>
-                <p class="page-header__lead">Your order number, items and receipt.</p>
+                <span class="page-header__eyebrow" id="order-eyebrow">Your order</span>
+                <h1 id="order-title" tabindex="-1">Your order</h1>
             </header>
-            <div id="screen"></div>
+
+            <div id="order-status" class="order__status" aria-live="polite"></div>
+            <div id="order"></div>
         </div>
     </main>
 
