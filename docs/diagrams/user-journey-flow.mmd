@@ -1,0 +1,43 @@
+%% Muse Café customer journey flow: decision points and error / recovery paths (Deliverable 5, Section 5.1).
+%% Source of user-journey-flow.svg / .png; also embedded in docs/DELIVERABLE-5-USER-JOURNEY.md.
+%% Regenerate: node tools/render-journey-diagrams.mjs --mermaid <path to mermaid.min.js>
+flowchart TB
+    classDef step fill:#e6f2ea,stroke:#2f6b45,color:#1f3d2a
+    classDef sim fill:#fbf0d9,stroke:#8a5a00,color:#4d3300
+    classDef err fill:#fbeaea,stroke:#9b2c2c,color:#5c1a1a
+    classDef dec fill:#ffffff,stroke:#4a3426,color:#2b2420
+    classDef out fill:#f1f1f1,stroke:#8a8a8a,color:#555555,stroke-dasharray: 5 4
+
+    L["1 Landing page<br/>index.html"]:::step --> S{"Signed in?"}:::dec
+    S -- "No" --> A["2 Register / sign in<br/>login.html"]:::step
+    S -- "Yes" --> D
+    A --> V{"Valid credentials<br/>and input?"}:::dec
+    V -- "No" --> AE["Inline field errors;<br/>duplicate e-mail;<br/>generic sign-in error"]:::err
+    AE --> A
+    V -- "Yes" --> R{"Customer<br/>account?"}:::dec
+    R -- "No (staff role)" --> ST["Explanation shown;<br/>customer operations<br/>refused (403)"]:::err
+    R -- "Yes" --> D["3 Dashboard<br/>dashboard.html"]:::step
+    D --> M["4 Menu<br/>menu.html"]:::step
+    M --> AV{"Item still<br/>available?"}:::dec
+    AV -- "No" --> UA["Card marked Unavailable;<br/>nothing added (409)"]:::err
+    UA --> M
+    AV -- "Yes" --> C["5 Cart<br/>cart.html"]:::step
+    C --> EL{"Cart eligible?<br/>non-empty, all available"}:::dec
+    EL -- "No" --> CB["Checkout disabled<br/>with the reason"]:::err
+    CB --> C
+    EL -- "Yes" --> K["6 Checkout<br/>checkout.html"]:::step
+    K --> P["7 Payment<br/>simulated processor"]:::sim
+    P --> O{"Payment<br/>outcome?"}:::dec
+    O -- "Approved" --> OK["8 Order confirmation<br/>PAID + receipt"]:::step
+    O -- "Declined" --> DE["AWAITING_PAYMENT<br/>Try payment again<br/>(same order)"]:::err
+    DE --> P
+    O -- "Unknown" --> PE["PAYMENT_PENDING<br/>never retried;<br/>Check status again"]:::err
+    PE -.-> SR["Staff resolution<br/>(not in website)"]:::out
+    K -. "Lost response /<br/>refresh" .-> RC["Finish my checkout<br/>(same Idempotency-Key,<br/>same order)"]:::err
+    RC --> O
+    OK --> H["9 Order history<br/>orders.html"]:::step
+    H --> X["Sign out /<br/>sign in again"]:::step
+    X -. "data persists" .-> H
+    OK -.-> PU["Pickup and staff<br/>preparation<br/>(not implemented)"]:::out
+
+    SE["Session expired<br/>(any signed-in page)"]:::err -- "Your session has ended" --> A

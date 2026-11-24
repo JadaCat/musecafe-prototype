@@ -1,0 +1,180 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Muse Café customer journey map</title>
+<!--
+  Source of docs/diagrams/user-journey-map.png (Deliverable 5, Section 5.1).
+  Regenerate with: node tools/render-journey-diagrams.mjs --mermaid <path to mermaid.min.js>
+  Content is derived from the implemented website and API at commit 66ba1bd; see docs/DELIVERABLE-5-USER-JOURNEY.md.
+-->
+<style>
+  :root {
+    --ink: #2b2420; --muted: #6b5f57; --line: #d9cfc6; --paper: #fffdfa; --head: #4a3426;
+    --ok: #2f6b45; --ok-bg: #e6f2ea; --warn: #8a5a00; --warn-bg: #fbf0d9;
+    --err: #9b2c2c; --err-bg: #fbeaea; --out: #6b6b6b; --out-bg: #f1f1f1; --label-bg: #f3ebe3;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #fff; font-family: "Segoe UI", "Helvetica Neue", Arial, sans-serif; color: var(--ink); }
+  #map { width: 1600px; padding: 28px 28px 24px; background: var(--paper); }
+  h1 { margin: 0 0 4px; font-size: 26px; color: var(--head); }
+  .sub { margin: 0 0 18px; font-size: 14px; color: var(--muted); }
+  table { border-collapse: separate; border-spacing: 0; width: 100%; table-layout: fixed; }
+  th, td { border-right: 1px solid var(--line); border-bottom: 1px solid var(--line); padding: 7px 8px; vertical-align: top; font-size: 13px; line-height: 1.32; }
+  tr > :first-child { border-left: 1px solid var(--line); }
+  thead th { border-top: 1px solid var(--line); }
+  col.lab { width: 112px; }
+  th.row { background: var(--label-bg); text-align: left; font-size: 12.5px; color: var(--head); text-transform: uppercase; letter-spacing: .03em; }
+  thead th.phase { background: var(--head); color: #fff; text-align: left; font-size: 14.5px; padding: 8px; }
+  .num { display: inline-block; width: 21px; height: 21px; border-radius: 50%; background: #fff; color: var(--head); text-align: center; font-size: 12.5px; line-height: 21px; font-weight: 700; margin-right: 5px; }
+  .screen { display: block; font-weight: 400; font-size: 12px; opacity: .85; margin-top: 3px; font-family: Consolas, monospace; }
+  .arrow { position: relative; }
+  ul { margin: 0; padding-left: 15px; } li { margin: 0 0 2px; }
+  td.err { background: var(--err-bg); }
+  td.err li::marker { color: var(--err); }
+  .dec { font-weight: 600; color: var(--head); }
+  .mono { font-family: Consolas, monospace; font-size: 12px; }
+  .chip { display: inline-block; padding: 2px 7px; border-radius: 10px; font-size: 12px; font-weight: 600; margin: 0 3px 3px 0; }
+  .ok { background: var(--ok-bg); color: var(--ok); border: 1px solid #b7d8c2; }
+  .warn { background: var(--warn-bg); color: var(--warn); border: 1px solid #ecd39b; }
+  .out { background: var(--out-bg); color: var(--out); border: 1px dashed #9a9a9a; }
+  .tc { font-family: Consolas, monospace; font-size: 12px; }
+  .outside { margin-top: 16px; border: 2px dashed #9a9a9a; border-radius: 8px; background: var(--out-bg); padding: 10px 14px; }
+  .outside h2 { margin: 0 0 6px; font-size: 15px; color: var(--out); }
+  .outside ul { display: grid; grid-template-columns: repeat(4, 1fr); gap: 3px 22px; font-size: 13px; color: #4d4d4d; padding-left: 16px; }
+  .legend { display: flex; gap: 18px; margin-top: 12px; font-size: 12.5px; color: var(--muted); align-items: center; flex-wrap: wrap; }
+  .sw { display: inline-block; width: 16px; height: 12px; vertical-align: -1px; margin-right: 5px; border-radius: 2px; }
+</style>
+</head>
+<body>
+<div id="map">
+  <h1>Muse Café — Customer Journey Map (implemented prototype)</h1>
+  <p class="sub">Primary user: registered customer · Website pages served by the Spring Boot application · Verified by functional test cases TC-01–TC-20 (20/20 passed) · Branch <span class="mono">phase-3-frontend</span></p>
+  <table>
+    <colgroup><col class="lab"><col span="9"></colgroup>
+    <thead>
+      <tr>
+        <th class="row">Phase</th>
+        <th class="phase"><span class="num">1</span>Landing page<span class="screen">index.html</span></th>
+        <th class="phase"><span class="num">2</span>Register / sign in<span class="screen">login.html</span></th>
+        <th class="phase"><span class="num">3</span>Dashboard<span class="screen">dashboard.html</span></th>
+        <th class="phase"><span class="num">4</span>Menu<span class="screen">menu.html</span></th>
+        <th class="phase"><span class="num">5</span>Cart<span class="screen">cart.html</span></th>
+        <th class="phase"><span class="num">6</span>Checkout<span class="screen">checkout.html</span></th>
+        <th class="phase"><span class="num">7</span>Payment<span class="screen">checkout.html</span></th>
+        <th class="phase"><span class="num">8</span>Order confirmation<span class="screen">order.html?id=…</span></th>
+        <th class="phase"><span class="num">9</span>Order history<span class="screen">orders.html</span></th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <th class="row">User objective</th>
+        <td>Learn what the café offers and start an order</td>
+        <td>Create an account or sign in securely</td>
+        <td>See account, current cart and recent orders at a glance</td>
+        <td>Find drinks and food and add them to the order</td>
+        <td>Review and adjust the order before paying</td>
+        <td>Confirm the items and total before committing</td>
+        <td>Pay once, safely, and know the outcome</td>
+        <td>Get proof of the order and its receipt</td>
+        <td>Review past orders and their status</td>
+      </tr>
+      <tr>
+        <th class="row">User actions</th>
+        <td><ul><li>Read the introduction</li><li>View 3-item menu preview</li><li>Choose <i>Order from the menu</i> or <i>Sign in or create an account</i></li></ul></td>
+        <td><ul><li>Switch between <i>Sign in</i> and <i>Create account</i> tabs</li><li>Enter name, e-mail, password</li><li>Submit</li></ul></td>
+        <td><ul><li>Read account and cart summary</li><li>Open a recent order</li><li>Go to menu, cart or all orders</li></ul></td>
+        <td><ul><li>Filter by category (mouse or keyboard)</li><li>Click <i>Add to cart</i></li><li>Open <i>View cart</i></li></ul></td>
+        <td><ul><li>Change quantity (+, −, typed)</li><li>Remove a line; <i>Clear cart</i></li><li><i>Go to checkout</i></li></ul></td>
+        <td><ul><li>Check items, quantities and total</li><li><i>Edit cart</i> or continue</li></ul></td>
+        <td><ul><li>Choose a simulated option: Approved / Declined / Unknown outcome</li><li>Click <i>Place order</i></li></ul></td>
+        <td><ul><li>Read order and receipt numbers</li><li>Retry a declined payment</li><li><i>Check status again</i></li></ul></td>
+        <td><ul><li>Scan orders, newest first</li><li><i>View order</i></li><li>Sign out / sign in again</li></ul></td>
+      </tr>
+      <tr>
+        <th class="row">System response</th>
+        <td><ul><li>Loads preview from <span class="mono">GET /api/menu</span> (public)</li><li>Header and hero follow sign-in state</li></ul></td>
+        <td><ul><li>Validates fields before sending</li><li>Creates account; issues 30-min bearer session</li><li>Returns to the requested page (safe <span class="mono">next</span>)</li></ul></td>
+        <td><ul><li><span class="mono">GET /api/dashboard</span>: account, cart summary, 5 most recent orders</li></ul></td>
+        <td><ul><li>Lists orderable items by category</li><li>Filters without reload; updates URL; announces result</li><li>Adds item (server-confirmed)</li></ul></td>
+        <td><ul><li>Server recalculates totals at current prices</li><li>One request at a time; limit 1–99</li><li>Clear asks for confirmation</li></ul></td>
+        <td><ul><li>Shows server-calculated summary</li><li>Enables checkout only for an eligible cart</li></ul></td>
+        <td><ul><li><span class="mono">POST /api/checkout</span> with an <span class="mono">Idempotency-Key</span></li><li>Creates one order from the cart (cart checked out), then pays; always 200 with the order</li></ul></td>
+        <td><ul><li>Order number, items at historical prices, total, status</li><li>Receipt only when paid</li></ul></td>
+        <td><ul><li><span class="mono">GET /api/orders</span>: all of the customer's orders with status and receipt</li></ul></td>
+      </tr>
+      <tr>
+        <th class="row">Decisions, errors, recovery</th>
+        <td class="err"><ul><li><span class="dec">Signed in?</span> hero offers <i>Go to your dashboard</i></li><li>Preview fails → error with <i>Try again</i></li></ul></td>
+        <td class="err"><ul><li><span class="dec">New or returning?</span></li><li>Invalid fields, duplicate e-mail, wrong password → inline errors</li><li>Session expired → “Your session has ended”</li></ul></td>
+        <td class="err"><ul><li><span class="dec">Staff account?</span> → explanation, no customer data</li><li>Load failure → <i>Try again</i></li></ul></td>
+        <td class="err"><ul><li><span class="dec">Signed in?</span> no → sign-in, then back to item</li><li>Item became unavailable → card marked <i>Unavailable</i>, nothing added</li></ul></td>
+        <td class="err"><ul><li><span class="dec">Cart eligible?</span> empty or unavailable line → checkout disabled with reason</li><li>Invalid quantity refused; 100th unit blocked</li></ul></td>
+        <td class="err"><ul><li>Item unavailable at final check → 409, no order</li><li><span class="dec">Unfinished checkout?</span> → <i>Finish my checkout</i> (same key, same order)</li></ul></td>
+        <td class="err"><ul><li><span class="dec">Outcome?</span></li><li>Approved → PAID</li><li>Declined → AWAITING_PAYMENT, retry allowed</li><li>Unknown → PAYMENT_PENDING, never retried</li></ul></td>
+        <td class="err"><ul><li>Declined → <i>Try payment again</i> on the same order</li><li>Pending → read-only status check</li><li>Another customer's order → “Order not found”</li></ul></td>
+        <td class="err"><ul><li>No orders → empty state</li><li>Load failure → <i>Try again</i></li></ul></td>
+      </tr>
+      <tr>
+        <th class="row">Functional component</th>
+        <td>FC-02 Menu (preview)</td>
+        <td>FC-01 User &amp; Account Mgmt</td>
+        <td>Dashboard (no FC ID); FC-01 identity</td>
+        <td>FC-02 Menu; Cart (no FC ID)</td>
+        <td>Cart (no FC ID); FC-02 availability</td>
+        <td>Checkout / Order (no FC ID)</td>
+        <td>FC-04 Payment (simulated)</td>
+        <td>Order (no FC ID); FC-04 receipt</td>
+        <td>Order (no FC ID)</td>
+      </tr>
+      <tr>
+        <th class="row">Test cases</th>
+        <td class="tc"><span style="white-space:nowrap">TC-04</span>, <span style="white-space:nowrap">TC-18</span>, <span style="white-space:nowrap">TC-20</span></td>
+        <td class="tc"><span style="white-space:nowrap">TC-01</span>, <span style="white-space:nowrap">TC-02</span>, <span style="white-space:nowrap">TC-03</span>, <span style="white-space:nowrap">TC-17</span>, <span style="white-space:nowrap">TC-20</span></td>
+        <td class="tc"><span style="white-space:nowrap">TC-14</span>, <span style="white-space:nowrap">TC-16</span>, <span style="white-space:nowrap">TC-20</span></td>
+        <td class="tc"><span style="white-space:nowrap">TC-04</span>, <span style="white-space:nowrap">TC-05</span>, <span style="white-space:nowrap">TC-19</span>, <span style="white-space:nowrap">TC-20</span></td>
+        <td class="tc"><span style="white-space:nowrap">TC-05</span>, <span style="white-space:nowrap">TC-06</span>, <span style="white-space:nowrap">TC-07</span>, <span style="white-space:nowrap">TC-08</span>, <span style="white-space:nowrap">TC-19</span></td>
+        <td class="tc"><span style="white-space:nowrap">TC-08</span>, <span style="white-space:nowrap">TC-13</span>, <span style="white-space:nowrap">TC-19</span>, <span style="white-space:nowrap">TC-20</span></td>
+        <td class="tc"><span style="white-space:nowrap">TC-09</span>, <span style="white-space:nowrap">TC-11</span>, <span style="white-space:nowrap">TC-12</span>, <span style="white-space:nowrap">TC-13</span></td>
+        <td class="tc"><span style="white-space:nowrap">TC-10</span>, <span style="white-space:nowrap">TC-11</span>, <span style="white-space:nowrap">TC-12</span>, <span style="white-space:nowrap">TC-15</span></td>
+        <td class="tc"><span style="white-space:nowrap">TC-14</span>, <span style="white-space:nowrap">TC-15</span>, <span style="white-space:nowrap">TC-17</span>, <span style="white-space:nowrap">TC-20</span></td>
+      </tr>
+      <tr>
+        <th class="row">Status</th>
+        <td><span class="chip ok">Implemented</span></td>
+        <td><span class="chip ok">Implemented</span></td>
+        <td><span class="chip ok">Implemented</span></td>
+        <td><span class="chip ok">Implemented</span></td>
+        <td><span class="chip ok">Implemented</span></td>
+        <td><span class="chip ok">Implemented</span></td>
+        <td><span class="chip warn">Implemented (simulated processor)</span></td>
+        <td><span class="chip ok">Implemented</span></td>
+        <td><span class="chip ok">Implemented</span></td>
+      </tr>
+    </tbody>
+  </table>
+
+  <div class="outside">
+    <h2>Touchpoints outside the prototype — not implemented in the customer website</h2>
+    <ul>
+      <li>Order collection at the counter (pickup)</li>
+      <li>Staff order handling (preparing, ready, collected)</li>
+      <li>Staff resolution of pending payments (service only, no endpoint)</li>
+      <li>Staff and management screens</li>
+      <li>Creative workspace reservation (described on the landing page only)</li>
+      <li>Loyalty points (FC-08 back-end module, no API route)</li>
+      <li>Inventory management (FC-05 back-end module, no API route)</li>
+      <li>Real card payment gateway</li>
+    </ul>
+  </div>
+
+  <div class="legend">
+    <span><span class="sw" style="background:#e6f2ea;border:1px solid #b7d8c2"></span>Implemented and verified</span>
+    <span><span class="sw" style="background:#fbf0d9;border:1px solid #ecd39b"></span>Implemented with a simulated external service</span>
+    <span><span class="sw" style="background:#fbeaea"></span>Decision points, error states and recovery paths</span>
+    <span><span class="sw" style="background:#f1f1f1;border:1px dashed #9a9a9a"></span>Not implemented (outside prototype scope)</span>
+    <span>“No FC ID”: the repository assigns no functional-component ID to this feature</span>
+  </div>
+</div>
+</body>
+</html>
