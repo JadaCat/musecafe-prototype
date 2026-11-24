@@ -348,3 +348,106 @@ The cart browser test covers, at each size:
 * Unavailable lines can only arise when the menu changes. Customers can't cause it, so the test sets it up in the
   throwaway database.
 * The browser tests are run locally against a live app; CI runs the Node and Java tests.
+
+## F5 — Checkout and order confirmation
+
+Starts from `5abfac0` (F4, approved). Details: *Checkout and order confirmation* in
+[`FRONTEND-ARCHITECTURE.md`](FRONTEND-ARCHITECTURE.md).
+
+**Scope delivered.**
+
+* `checkout.html`:
+  * the server's items, quantities, unit prices, line totals, subtotal and total;
+  * eligibility (empty or unavailable carts are explained, with a way back to the cart);
+  * a labelled demonstration payment selector (`tok_visa`, `tok_decline`, `tok_error`, simulated, no card fields);
+  * idempotent placement with duplicate-click protection and recovery of interrupted attempts.
+* `order.html?id=`: confirmation (number, status, receipt, items at their historical prices, total), declined with an
+  explicit retry on the same order, pending with a read-only status check and an explanation, unpaid; own orders
+  only.
+
+**Not in scope (by instruction).** Order history, real payments, staff payment resolution.
+
+**Backend contracts confirmed in the code (`OrderServiceImpl`) before choosing the recovery design.**
+
+* `checkout` looks up `(customer, Idempotency-Key)` first. A repeat returns the existing order and starts a payment
+  only if the order has none ("committed, but payment never started"). It never retries declined or pending
+  payments.
+* The key is saved only with the order. A refused checkout (empty cart, unavailable items, bad token) rolls back.
+* Concurrent duplicates give the same order, or 409 "… already in progress" / "… finished without success".
+* `retryPayment` refuses paid orders and orders with an open (pending) payment (409).
+* `canRetryPayment` = not paid and no pending payment.
+
+So the website stores the attempt before sending, keeps it until the answer is definite, and recovers by resending
+the identical request. No new backend behaviour was needed or added.
+
+**Backend.** No Java production code, configuration or schema changed.
+
+### Verification
+
+| Check | Result |
+|---|---|
+| `mvn clean test` (Java 21) | 218 tests in 42 classes, 0 failures/errors/skips (216 after F4 + 2 in `StaticFrontendTest`) |
+| `node --test src/test/js/*.test.mjs` | 130/130 (F4's 98 + checkout attempts 7, checkout and retry 18, order model 7) |
+| `checkout.e2e.mjs`, Chromium, desktop 1280×900, tablet 768×1024, iPhone 13 | 123/123 checks, run 3 times, against the packaged jar on a throwaway database |
+| `cart.e2e.mjs`, `menu.e2e.mjs`, `auth-dashboard.e2e.mjs` on the F5 build | 138/138, 131/131, 100/100 |
+| Development database | `data/musecafedb.mv.db` checksum and timestamp unchanged |
+
+The checkout browser test covers, at each size, against the real backend:
+
+* **Access and empty cart:** sign-in is required; an empty cart shows an explanation and *Back to your cart*, with
+  no place-order button.
+* **Menu → Cart → Checkout → Confirmation:**
+  * items added on the menu; a quantity raised in the cart;
+  * checkout rows and totals equal `GET /api/cart`; the three labelled tokens, with `tok_visa` preselected; the
+    simulated-payment note; no text or card fields;
+  * one `POST /api/checkout` with `Idempotency-Key: checkout-<uuid>` and body `{"cardToken":"tok_visa"}`.
+* **Confirmation:**
+  * heading, order number, Paid badge and receipt equal `GET /api/orders/{id}`;
+  * items at their historical prices and the total; the announcement in a polite live region;
+  * attempt cleared, cart empty.
+* **Duplicate clicks:** clicks plus Enter during a slow request send one request.
+* **Declined (`tok_decline`, HTTP 200):** the declined page with its reason and no receipt. *Try payment again*
+  (`tok_visa`) sends one `POST /api/orders/{id}/payment`, with no second checkout and no new order (the order count
+  went up by one in total), and the order is PAID.
+* **Unknown outcome (`tok_error`):** the pending explanation mentions staff resolution; no retry is offered;
+  *Check status again* sends no POST and the order stays `PAYMENT_PENDING`.
+* **Lost answer:** the request reached the server, which placed the order, and the browser lost the response. The
+  page shows "couldn't confirm" and the recovery panel; *Finish my checkout* resent the same key and returned the
+  same order (order count +1 only).
+* **Refresh mid-request:** the server received the request and the page was refreshed before the answer. The same
+  attempt was offered after the refresh; finishing created exactly one order with the same key.
+* **Session expiry at *Place order*:** goes to `/login.html?next=%2Fcheckout.html&expired=1` with the attempt kept;
+  after signing in, the recovery panel finished the checkout once.
+* **Unavailable cart (H2):** an unavailable item blocks checkout, naming the item. If the item goes unavailable
+  *while* the page is open, the server's 409 is explained, no order is created and the attempt is cleared.
+* **Direct links:** a signed-out visit to an order goes to login and then back to the order. Another customer gets
+  "Order not found" with no order data, and a malformed id gets the same.
+* **Lost answer to a retry:** the order is reloaded and shown as paid (the server's truth).
+* **Keyboard:** arrow keys change the payment choice, with a visible focus ring; Enter on *Place order* works.
+* **Hygiene:** no horizontal overflow on checkout or order pages; no JavaScript errors.
+
+### Issues found and fixed during F5
+
+1. **The outcome message appeared twice** (the page notice and a visible live-region copy). The announcement is now
+   screen-reader text when the message is already on screen.
+2. **A heavy focus ring appeared around the heading** that the page focuses for screen readers. Headings and
+   `<main>` focused only by script (`tabindex="-1"`) no longer draw the keyboard ring; real controls keep theirs.
+3. **The phone layout hides the items-table header with absolute positioning,** the same trap as F3's page overflow.
+   The table is now the positioning context (the overflow checks pass).
+4. **Draft-code fixes before testing:**
+   * the shared items table was moved out of a page module, so importing it doesn't start that page;
+   * the payment badge was given the wrong field;
+   * the "couldn't confirm" path re-rendered with an empty cart instead of reloading the real one.
+5. **Browser-test fixes (not application defects).** Unregistering a route while its handler held a request
+   released that request to the network, which turned the "refresh" scenario into a resend. Then, with
+   `ignoreErrors`, the held handler kept capturing later requests. The test now releases the held request before
+   unregistering.
+
+### Known limitations (not blocking)
+
+* **The attempt lives in `sessionStorage`,** which is per tab: it survives refreshes and navigation in that tab. A
+  checkout interrupted in one tab is not offered for recovery in another tab, but resending from the original tab, or
+  simply viewing the order, is always safe.
+* **A pending (`tok_error`) payment stays pending:** resolution is staff-only and has no HTTP endpoint, as
+  documented.
+* **The browser tests run locally** against a live app; CI runs the Node and Java tests.

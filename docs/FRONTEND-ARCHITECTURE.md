@@ -14,8 +14,8 @@ integration rules: [`FRONTEND-INTEGRATION.md`](FRONTEND-INTEGRATION.md).
 | Dashboard | `/dashboard.html` | signed in | F2 (done) |
 | Menu | `/menu.html?category=<slug>` | public (adding to the cart needs a session) | F3 (done) |
 | Cart | `/cart.html` | signed in | F4 (done) |
-| Checkout | `/checkout.html` | signed in | F4 |
-| Order confirmation | `/order.html?id=<orderId>` | signed in | F4 |
+| Checkout | `/checkout.html` | signed in | F5 (done) |
+| Order confirmation | `/order.html?id=<orderId>` | signed in (own orders only) | F5 (done) |
 | Order history | `/orders.html` | signed in | F4 |
 | Design-system reference | `/styleguide.html` | public, not in the nav | F1 (done) |
 
@@ -37,8 +37,9 @@ src/main/resources/static/
 ├── dashboard.html             Customer dashboard, F2
 ├── menu.html                  Café menu with category filters and add to cart, F3
 ├── cart.html                  Shopping cart: quantities, remove, clear (with confirmation), checkout eligibility, F4
-├── checkout.html  order.html  orders.html
-│                              Screen pages: real shell + auth guard, content placeholder until later phases
+├── checkout.html              Checkout: order review, demonstration payment, idempotent placement, recovery, F5
+├── order.html                 Order confirmation: paid / declined (retry) / pending / unpaid, F5
+├── orders.html                Order history: placeholder until a later phase
 ├── styleguide.html            Palette, type and every component, for review
 ├── assets/logo.svg            Logo mark and favicon
 ├── css/
@@ -59,17 +60,23 @@ src/main/resources/static/
     ├── cart-actions.js        Add to cart: availability, sign-in redirect, duplicate-click guard, errors (pure)
     ├── cart-model.js          Cart view → lines and summary, quantity parsing, checkout eligibility, messages (pure)
     ├── cart-editor.js         Quantity, remove, clear via the cart API; one request at a time; errors (pure)
+    ├── checkout-attempt.js    Idempotency keys; the unfinished checkout attempt in sessionStorage (pure, storage injected)
+    ├── checkout.js            Demonstration tokens, order outcomes, checkout and payment-retry flows (pure)
+    ├── order-model.js         Order → confirmation view model and outcome messages (pure)
     ├── layout.js              Shared shell, the app-wide `api`/`client` instances, auth guard, 401 handling
     ├── ui/dom.js              h() element builder (text only, never innerHTML), icons
     ├── ui/components.js       button, withBusy, orderStatusBadge, paymentStatusBadge, notice, toast,
     │                          loading, skeletonCards, emptyState, errorState
-    └── pages/                 One module per page: home.js, login.js, dashboard.js, menu.js, cart.js, styleguide.js,
-                               placeholder.js
+    ├── ui/payment.js          Demonstration payment selector (radio cards; no card fields)
+    ├── ui/items-table.js      Items table (stacks into labelled blocks on phones)
+    └── pages/                 One module per page: home.js, login.js, dashboard.js, menu.js, cart.js, checkout.js,
+                               order.js, styleguide.js, placeholder.js
 
 src/test/js/                   Node unit tests (node --test): api, format-session, redirect, auth, dashboard-model,
-                               menu-model, cart-actions, cart-model, cart-editor
+                               menu-model, cart-actions, cart-model, cart-editor, checkout-attempt, checkout, order-model
 src/test/browser/              Playwright browser tests run against a live app: auth-dashboard.e2e.mjs (F2,
-                               desktop + mobile), menu.e2e.mjs (F3) and cart.e2e.mjs (F4), desktop + tablet + mobile
+                               desktop + mobile), menu.e2e.mjs (F3), cart.e2e.mjs (F4) and checkout.e2e.mjs (F5),
+                               desktop + tablet + mobile
 src/test/java/…/web/StaticFrontendTest.java
                                Spring Boot serves every page; every href/src/@import/import resolves; API still answers
 ```
@@ -283,6 +290,71 @@ with unavailable items (409). The summary also shows the item count, the server 
   failures, both with *Try again*.
 * **Staff account (403):** an explanation.
 
+## Checkout and order confirmation (F5)
+
+**Checkout page.** It loads `GET /api/cart` and shows:
+
+* each item, quantity, unit price and line total, from the server;
+* the subtotal, "Taxes and fees: None" and the total. The server defines `total` = `subtotal`; the figure is shown,
+  not calculated, and the final amount is the order's own;
+* *Edit cart* and *Back to cart* links.
+
+An empty cart or one with unavailable items gets an explanation instead of the payment form (the same eligibility as
+the cart page). The server makes the final check: a 409 at placement (an item went unavailable meanwhile) is
+explained, and the page reloads.
+
+**Demonstration payment** (`ui/payment.js`): three labelled radio cards, `tok_visa` (Approved payment),
+`tok_decline` (Declined payment) and `tok_error` (Unknown payment outcome), under "Payments are simulated. No card
+details are needed and no real money is charged." There is no card-number field anywhere, and `StaticFrontendTest`
+fails if one appears. Only these three tokens are ever sent.
+
+**Placing the order:** `POST /api/checkout`, header `Idempotency-Key`, body `{"cardToken": …}`. A declined or
+pending payment still returns 200, so the outcome is read from the order in the body (`status`, `payment`,
+`canRetryPayment`), never from the HTTP status. Every outcome then opens `/order.html?id=<orderId>&placed=1`, which
+reads the order from the server.
+
+**Idempotency and recovery** (`checkout-attempt.js`, `checkout.js`). This follows the backend's existing rules
+(`OrderServiceImpl`): a key is recorded only with the order it creates; repeating it returns that order (even after
+the cart was emptied) and starts a payment only if none was ever attempted; a refused checkout records nothing.
+
+| When | What happens to the attempt `{key, cardToken, accountId}` in `sessionStorage` |
+|---|---|
+| *Place order* clicked, no unfinished attempt | A new key (`checkout-<uuid>`, `getRandomValues` fallback) is stored **before** the request is sent |
+| An order comes back (paid, declined or pending) | Cleared: the outcome is known, and the next purchase gets a new key |
+| 409 "cart is empty" / "no longer available", 400, 403 | Cleared: nothing was recorded |
+| Network failure, timeout, 5xx, 409 "already in progress", 401, refresh or navigation mid-request | **Kept** |
+
+While an attempt is kept, the checkout page shows **"Your last checkout didn't finish"** with *Finish my checkout*.
+That resends the same request (same key, same token): it returns the order if one was placed, or places it exactly
+once. A new key is never generated because a request timed out. Attempts belonging to another account are
+discarded. A checkout request running is never doubled: the button is disabled and further clicks or Enter presses
+are ignored.
+
+**Order page** (`GET /api/orders/{id}`, own orders only; the server answers 404 for anyone else's):
+
+| Outcome (from the server) | Shown |
+|---|---|
+| `PAID` | "Thank you, your order is confirmed"; receipt number, paid time |
+| `AWAITING_PAYMENT`, last payment `FAILED`, `canRetryPayment` | "Your payment was declined": the order is kept, with the decline reason and a *Try payment again* form (`POST /api/orders/{id}/payment`, never a new order) |
+| `AWAITING_PAYMENT`, no payment yet | "This order hasn't been paid yet": the same payment form |
+| `PAYMENT_PENDING` | "We're waiting to hear about your payment": no retry, explains that staff resolution isn't available through the website yet; *Check status again* only re-reads the order |
+
+**Every order shows:**
+
+* order number, status badge, placed time, payment status and receipt (or "Issued once the order is paid");
+* the items with the prices copied into the order at checkout, the subtotal and the server total.
+
+**Retry outcomes:**
+
+* A 409 (already paid, or pending) reloads the order.
+* A lost answer to a retry reloads the order instead of assuming a result.
+
+**Announcements:** outcomes are announced through a polite live region (screen-reader text when the same message
+is already visible). Focus moves to the page heading.
+
+**Direct links.** `/order.html?id=…` while signed out goes to the login page, then back to the order. A malformed or
+foreign id shows "Order not found" without revealing anything.
+
 ## Design system
 
 The look: a specialty café crossed with a creative studio, with a minimalist, editorial feel and warm colours.
@@ -327,10 +399,11 @@ Payment statuses (`PENDING`, `COMPLETED`, `FAILED`, `VOIDED`, `PARTIALLY_REFUNDE
 
 | What | How |
 |---|---|
-| API client, formatting, session, redirects, auth flows, dashboard model, menu model, add to cart, cart model and editing | `node --test src/test/js/*.test.mjs`: 98 tests, no dependencies (Node 18+) |
+| API client, formatting, session, redirects, auth flows, dashboard model, menu model, add to cart, cart model and editing, checkout attempts, checkout and retry flows, order model | `node --test src/test/js/*.test.mjs`: 130 tests, no dependencies (Node 18+) |
 | Served by Spring Boot; links resolve; forms and auth markers present; API unaffected | `StaticFrontendTest` in `mvn clean test` |
 | Real-browser flows (login, registration, dashboard, sign-out, expiry, redirects), desktop + mobile | `src/test/browser/auth-dashboard.e2e.mjs` (Playwright), against a running app on a throwaway database |
 | Menu, filters and add to cart in a real browser, desktop + tablet + mobile | `src/test/browser/menu.e2e.mjs` (Playwright), same set-up |
+| Checkout, payment outcomes, retry, recovery after lost answers and refreshes, session expiry, order confirmation | `src/test/browser/checkout.e2e.mjs` (Playwright); needs `H2_JAR` and `DB_URL` like the cart test |
 | Cart in a real browser, desktop + tablet + mobile; unavailable items on the real backend | `src/test/browser/cart.e2e.mjs` (Playwright); with `H2_JAR` and `DB_URL` it marks an item unavailable in the throwaway database (start the app with `;AUTO_SERVER=TRUE`), otherwise it mocks that part |
 
 CI runs the Node tests and `mvn clean test`. The browser test needs Playwright and Chromium, which CI does not
