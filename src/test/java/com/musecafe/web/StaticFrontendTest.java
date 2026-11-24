@@ -84,6 +84,33 @@ class StaticFrontendTest {
     }
 
     @Test
+    void loginPageHasAccessibleSignInAndRegistrationForms() throws Exception {
+        String body = get("/login.html").body();
+        assertTrue(body.contains("/js/pages/login.js"), "loads the login module");
+        assertTrue(body.contains("id=\"login-form\"") && body.contains("id=\"register-form\""), "both forms");
+        assertTrue(body.contains("role=\"tablist\"") && body.contains("role=\"tabpanel\""), "tabs pattern");
+        assertTrue(body.contains("autocomplete=\"current-password\""), "sign-in password autocomplete");
+        assertTrue(body.contains("autocomplete=\"new-password\""), "registration password autocomplete");
+        assertTrue(body.contains("data-password-toggle"), "password visibility toggles");
+        for (String id : List.of("login-email", "login-password", "register-first-name", "register-last-name",
+                "register-email", "register-phone", "register-password", "register-confirm-password")) {
+            assertTrue(body.contains("<label class=\"field__label\" for=\"" + id + "\""), id + " has a label");
+            assertTrue(body.contains("id=\"" + id + "-error\""), id + " has an error slot");
+        }
+        assertFalse(body.contains("data-auth=\"required\""), "the login page is public");
+    }
+
+    @Test
+    void dashboardIsProtectedAndHiddenUntilTheSessionIsChecked() throws Exception {
+        String body = get("/dashboard.html").body();
+        assertTrue(body.contains("/js/pages/dashboard.js"), "loads the dashboard module");
+        assertTrue(body.contains("data-auth=\"required\""), "protected");
+        String layoutCss = get("/css/layout.css").body();
+        assertTrue(layoutCss.contains("body[data-auth=\"required\"]:not([data-auth-checked]) .site-main"),
+                "protected content is hidden until layout.js has checked the session");
+    }
+
+    @Test
     void stylesheetsScriptsAndAssetsHaveTheRightContentTypes() throws Exception {
         assertContentType("/css/main.css", "text/css");
         assertContentType("/js/api.js", "javascript");
