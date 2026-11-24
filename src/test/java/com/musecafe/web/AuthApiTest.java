@@ -181,6 +181,7 @@ class AuthApiTest {
 
     @Test
     void healthEndpointIsUnaffected() throws Exception {
-        mvc.perform(get("/health")).andExpect(status().isOk()).andExpect(jsonPath("$.status").value("UP"));
+        mvc.perform(get("/health")).andExpect(status().isOk()).andExpect(jsonPath("$.status").value("UP"))
+                .andExpect(jsonPath("$.phase").value("Milestone 2 - backend API for the customer journey"));
     }
 }
