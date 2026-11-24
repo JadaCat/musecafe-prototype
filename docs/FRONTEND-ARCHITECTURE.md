@@ -10,8 +10,8 @@ integration rules: [`FRONTEND-INTEGRATION.md`](FRONTEND-INTEGRATION.md).
 | Screen | URL | Access | Phase |
 |---|---|---|---|
 | Landing page | `/` (`index.html`) | public | F1 (done) |
-| Login / registration | `/login.html?next=…` | public | F2 |
-| Dashboard | `/dashboard.html` | signed in | F2 |
+| Login / registration | `/login.html?next=…` (`#register` opens registration) | public | F2 (done) |
+| Dashboard | `/dashboard.html` | signed in | F2 (done) |
 | Menu | `/menu.html` | public | F3 |
 | Cart | `/cart.html` | signed in | F3 |
 | Checkout | `/checkout.html` | signed in | F4 |
@@ -33,8 +33,10 @@ Why multi-page rather than a single-page app with client-side routing:
 ```
 src/main/resources/static/
 ├── index.html                 Landing page (hero, features, live menu preview, how it works)
-├── login.html  dashboard.html  menu.html  cart.html  checkout.html  order.html  orders.html
-│                              Screen pages: real shell + auth guard, content placeholder until F2–F4
+├── login.html                 Sign-in and registration forms (tabs), F2
+├── dashboard.html             Customer dashboard, F2
+├── menu.html  cart.html  checkout.html  order.html  orders.html
+│                              Screen pages: real shell + auth guard, content placeholder until F3–F4
 ├── styleguide.html            Palette, type and every component, for review
 ├── assets/logo.svg            Logo mark and favicon
 ├── css/
@@ -48,13 +50,18 @@ src/main/resources/static/
     ├── api.js                 Central API client + typed endpoint helpers (no browser globals: Node-testable)
     ├── session.js             Token storage (sessionStorage, memory fallback, never throws)
     ├── format.js              Money, date/time and status labels (pure functions)
+    ├── redirect.js            safeNext / loginUrl: same-site post-login redirects only (pure)
+    ├── auth.js                Form validation, sign-in and register-then-sign-in flows, messages (pure)
+    ├── dashboard-model.js     GET /api/dashboard → display values (pure)
     ├── layout.js              Shared shell, the app-wide `api`/`client` instances, auth guard, 401 handling
     ├── ui/dom.js              h() element builder (text only, never innerHTML), icons
     ├── ui/components.js       button, withBusy, orderStatusBadge, paymentStatusBadge, notice, toast,
     │                          loading, skeletonCards, emptyState, errorState
-    └── pages/                 One module per page: home.js, styleguide.js, placeholder.js (F2–F4 add the rest)
+    └── pages/                 One module per page: home.js, login.js, dashboard.js, styleguide.js, placeholder.js
 
-src/test/js/                   Node unit tests (node --test): api.test.mjs, format-session.test.mjs
+src/test/js/                   Node unit tests (node --test): api, format-session, redirect, auth, dashboard-model
+src/test/browser/auth-dashboard.e2e.mjs
+                               Playwright browser test of the F2 flows (desktop + mobile), run against a live app
 src/test/java/…/web/StaticFrontendTest.java
                                Spring Boot serves every page; every href/src/@import/import resolves; API still answers
 ```
@@ -74,7 +81,9 @@ Every page follows the same skeleton, so the shell is written once in `layout.js
 
 A page module calls `initLayout()` first. It adds the skip link, header (current page marked with
 `aria-current="page"`), navigation and footer. On a `data-auth="required"` page without a session it redirects to
-`/login.html?next=<this page>` and returns `false`, so the page renders nothing. The navigation shows Dashboard,
+`/login.html?next=<this page>` and returns `false`, so the page renders nothing. Until the guard passes, the CSS rule
+`body[data-auth="required"]:not([data-auth-checked]) .site-main { visibility: hidden }` keeps the page's content
+hidden, so nothing flashes before a redirect; `initLayout()` sets `data-auth-checked` once a session is present. The navigation shows Dashboard,
 Orders and Cart only when signed in, and Sign in / Sign out accordingly. Below 52rem (832px) the navigation collapses
 behind a menu button (`aria-expanded`, closes on Escape).
 
@@ -97,8 +106,9 @@ if (initLayout()) {
   `error.message` (written for people: show it for 400/409). Status `0` means no usable response (network error or
   non-JSON body). Helpers: `isUnauthorized`, `isConflict`, `isValidation`, `isNetwork`, `isServer`, ….
 * **401**: when a request that carried a token gets 401 (expired session, server restart), the client clears the
-  session and `layout.js` sends the user to `/login.html?next=…&expired=1` (or, on a public page, shows a toast and
-  re-renders the header signed out). A 401 from the login form itself is just an error to show.
+  session and `layout.js` sends the user to `/login.html?next=…&expired=1`, which shows "Your session has ended"
+  (on a public page it shows a toast and re-renders the header signed out). A 401 from the login form itself is
+  just an error to show.
 * **Endpoint helpers** (`createEndpoints`) cover every customer-journey route: `register`, `login`, `logout`, `me`,
   `dashboard`, `menu`, `cart`, `addToCart`, `setCartQuantity`, `removeFromCart`, `clearCart`,
   `checkout(cardToken, idempotencyKey)`, `pay`, `order`, `orders`. A route change is a one-line edit.
@@ -108,6 +118,53 @@ if (initLayout()) {
 Security notes: API data is only ever rendered as text (`h()` / `textContent`), never as HTML. Post-login redirects
 accept only same-site paths (`safeNext`). The token is kept in `sessionStorage` (cleared when the tab closes), as
 `FRONTEND-INTEGRATION.md` recommends; no cookies.
+
+## Authentication (F2)
+
+**Sign in** (`auth.signIn`): `POST /api/auth/login` → `session.save({token, accountId, roles, expiresAt})` →
+`GET /api/me` → `session.update({displayName, customer})` → redirect. If `/me` fails, the session is cleared again
+so the visitor is never half signed in. **Register** (`auth.registerAndSignIn`): `POST /api/accounts` with `email`,
+`password`, `firstName`, `lastName` and, only when given, `phoneNumber`; then the same sign-in. If the account is
+created but the automatic sign-in fails, the form switches to *Sign in* with the e-mail filled in.
+
+**Redirect after sign-in**: `safeNext(?next=…)` (in `redirect.js`) accepts only same-site paths and otherwise
+falls back to `/dashboard.html`. Rejected: absolute and protocol-relative URLs, backslash variants (`/\evil`),
+`javascript:`/`data:` schemes, whitespace or control characters, and the login page itself. A signed-in visitor who
+opens the login page is forwarded straight to the destination.
+
+**Validation** (`auth.js`), shown per field (`aria-invalid`, message linked by `aria-describedby`) and in a
+summary with links to each field; focus moves to the first invalid field:
+
+| Form | Rules |
+|---|---|
+| Sign in | e-mail present and shaped like `name@example.com`; password present (no length rule, so older passwords still work) |
+| Register | first and last name required (≤ 255); e-mail as above (≤ 320); phone optional, digits/spaces/`+-().`, ≤ 50; password 8–128 characters, not only spaces; confirmation must match |
+
+The server itself only requires non-blank e-mail, password and names and an unused e-mail; the format and length
+rules are the website's own. Server messages are shown as sent, except: a duplicate e-mail is attached to the
+e-mail field with a hint to sign in; a failed sign-in (401) reads "That e-mail and password don't match an
+account"; 5xx and network failures get a friendly retry message.
+
+**Submitting**: the button shows a spinner and "Signing in…" / "Creating your account…" and is disabled; a second
+click or Enter while a request runs is ignored, so at most one request is sent.
+
+**Tokens** live only in `sessionStorage` (via `session.js`) and the `Authorization` header: never in a URL, query
+string, fragment or log. **Sign out** calls `POST /api/auth/logout`, clears the session (even if the server is
+unreachable) and opens `/login.html?signedout=1`.
+
+## Dashboard (F2)
+
+`GET /api/dashboard`, shaped by `dashboard-model.js`:
+
+* **Heading** "Welcome back, <first name>".
+* **Account** card: name and e-mail.
+* **Cart** card: total quantity (`itemCount` is units across all lines: "2 items") and subtotal, with *View cart*;
+  an empty cart says so and offers *Browse the menu*; a warning appears when some items are no longer orderable.
+* **Recent orders**: up to five, newest first, each with order number (linking to `/order.html?id=…`), date, total,
+  status badge (labelled by a "Status" term for screen readers) and receipt number, or "Not issued yet" while unpaid.
+  None yet → an empty state with *Browse the menu*.
+* **States**: skeleton loading with a screen-reader status; error state with *Try again*; 403 (a staff account)
+  explains that the dashboard is for customers; 401 goes to the login page with the session-expired notice.
 
 ## Design system
 
@@ -153,10 +210,19 @@ Payment statuses (`PENDING`, `COMPLETED`, `FAILED`, `VOIDED`, `PARTIALLY_REFUNDE
 
 | What | How |
 |---|---|
-| API client, formatting, session store | `node --test src/test/js/*.test.mjs`: 24 tests, no dependencies (Node 18+) |
-| Served by Spring Boot; links resolve; API unaffected | `StaticFrontendTest` in `mvn clean test` |
-| Responsive layout, console errors, auth flow | Manual or Playwright at 375 / 768 / 1280px (results in `MILESTONE-3-NOTES.md`) |
+| API client, formatting, session, redirects, auth flows, dashboard model | `node --test src/test/js/*.test.mjs`: 55 tests, no dependencies (Node 18+) |
+| Served by Spring Boot; links resolve; forms and auth markers present; API unaffected | `StaticFrontendTest` in `mvn clean test` |
+| Real-browser flows (login, registration, dashboard, sign-out, expiry, redirects), desktop + mobile | `src/test/browser/auth-dashboard.e2e.mjs` (Playwright), against a running app on a throwaway database |
 
-CI runs both the Node tests and `mvn clean test`.
+CI runs the Node tests and `mvn clean test`. The browser test needs Playwright and Chromium, which CI does not
+install; run it locally:
+
+```bash
+java -jar target/musecafe-prototype-0.1.0-SNAPSHOT.jar --server.port=18080 --spring.datasource.url=jdbc:h2:file:./target/demo-f2/musecafe
+```
+
+```bash
+BASE_URL=http://localhost:18080 node src/test/browser/auth-dashboard.e2e.mjs
+```
 
 To view the site locally, run the application (see the README) and open `http://localhost:8080/`.

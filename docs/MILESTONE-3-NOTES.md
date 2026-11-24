@@ -64,3 +64,95 @@ themselves.
 * After login, `session.save(loginData)`, then `session.update({ displayName })` from `api.me()`, then redirect to
   `safeNext(new URLSearchParams(location.search).get("next"))`.
 * The style guide (`/styleguide.html`) is the visual reference for every component.
+
+## F2 — Customer authentication and dashboard
+
+Starts from `26054cf` (F1, approved). Details: *Authentication* and *Dashboard* in
+[`FRONTEND-ARCHITECTURE.md`](FRONTEND-ARCHITECTURE.md).
+
+**Scope delivered.**
+
+* `login.html`: sign-in and registration forms in accessible tabs; `#register` opens registration.
+* Validation is done in the browser, and server errors are shown on the right field.
+* Password visibility toggles.
+* Busy state and duplicate-submit protection.
+* Automatic sign-in after registration.
+* Safe `next` redirect.
+* Session-expired and signed-out notices.
+* `dashboard.html`: account, cart (total quantity, subtotal, link) and up to five recent orders (number, date, total,
+  status, receipt), each with loading, empty, error/retry and 403 states.
+* Protected pages stay hidden until the session check passes.
+* Sign-out goes to `/login.html?signedout=1`.
+
+**Not in scope (by instruction).** Menu, cart, checkout, confirmation and history screens (F3–F4).
+
+**API usage confirmed against the code, not guessed.**
+
+* `POST /api/accounts` takes `email`, `password`, `firstName`, `lastName` and an optional `phoneNumber`.
+* `POST /api/auth/login` returns `{token, accountId, roles, expiresAt}`.
+* `GET /api/me` returns `displayName` and `customer`.
+* `GET /api/dashboard` returns `account{name,email}`, `cart{itemCount,subtotal,allItemsOrderable}` and
+  `recentOrders[{orderId,orderNumber,status,total,placedAt,receiptNumber}]`.
+* `CartView`/`DashboardView` document that `itemCount` counts units across all lines.
+* The server checks only that e-mail and password are non-blank, that names are present and that the e-mail is
+  unused (compared lower-cased). The column limits are e-mail 320, names 255 and phone 50.
+* The website's e-mail-format and 8-character password rules are therefore client-side only.
+
+**Backend.** No Java production code, configuration or schema changed.
+
+### Verification
+
+| Check | Result |
+|---|---|
+| `mvn clean test` (Java 21) | 214 tests in 42 classes, 0 failures/errors/skips (212 after F1 + 2 in `StaticFrontendTest`) |
+| `node --test src/test/js/*.test.mjs` | 55/55 (F1's 24 + redirect 6, auth 19, dashboard model 6) |
+| Browser test `auth-dashboard.e2e.mjs`, Chromium, desktop 1280×900 and iPhone 13 emulation | 100/100 checks (50 per layout), against the packaged jar on a throwaway database |
+| F1 pages after the F2 changes | Landing, menu placeholder, style guide, cart redirect at 375/768/1280px: no overflow, no errors, live preview loads |
+| Development database | `data/musecafedb.mv.db` checksum and timestamp unchanged |
+
+The browser test covers, at both sizes:
+
+* **Redirect and guard:** a signed-out dashboard redirects to `/login.html?next=%2Fdashboard.html`; protected
+  content is hidden while the page script hasn't run (checked with the script blocked).
+* **Validation:** empty sign-in shows two field errors, focuses the first invalid field and announces a summary;
+  editing a field clears its error; registration catches a bad e-mail, a short password and a mismatched
+  confirmation.
+* **Tabs and toggle:** tabs work with arrow keys; the password toggle shows and hides the password
+  (`aria-pressed`).
+* **Registration → dashboard:** registering with a phone number signs in automatically and shows "Welcome back,
+  Fran", the name and e-mail, the empty-cart state and the no-orders state.
+* **Real orders:** with one paid (`tok_visa`) and one declined (`tok_decline`) order plus 2 cart units, the
+  dashboard shows "2 items" and the matching subtotal, both orders newest first with the right status badges, the
+  receipt on the paid order and "Not issued yet" on the unpaid one.
+* **Mocked states:** a 500 shows the error state and "Try again" recovers; a 403 shows the staff message; a delayed
+  response shows the loading skeleton with `aria-busy` and a status message.
+* **Sign-out:** shows a confirmation and clears `sessionStorage`; the old token gets 401 from `/api/me`; the
+  dashboard asks for login again.
+* **Duplicate e-mail:** registering the same e-mail in upper case is reported on the e-mail field.
+* **Wrong password:** shows a clear error and empties the password field.
+* **Double submit:** a double click plus Enter during a slow login sends exactly one request, with the button busy.
+* **Signed-in visitor:** opening the login page forwards to the dashboard.
+* **Expired session:** an invalid token leads to `/login.html?next=%2Fdashboard.html&expired=1`, which shows "Your
+  session has ended" with the session cleared; signing in returns to the dashboard.
+* **`next` handling:** login returns to an originally requested `/orders.html`; `next` set to
+  `https://evil.example/`, `//evil.example`, `/\evil.example` or `javascript:alert(1)` all land on
+  `/dashboard.html`.
+* **Hygiene:** the token never appears in a request URL, the page URL or the console; there are no JavaScript errors
+  (the only console errors are Chromium's own logs of the deliberate 400/401/403/500 responses); no horizontal
+  overflow.
+
+### Issues found and fixed during F2
+
+1. **The browser test's console check failed** because it treated Chromium's network log of the deliberate 400
+   (duplicate e-mail) as an error. Fixed by tightening the check: no JavaScript errors at all, and no console errors
+   other than the network log for the expected statuses. This was not an application defect.
+2. **"Not issued yet" was set in the monospace receipt font**, which made it read like a code. It is now muted body
+   text.
+
+### Known limitations (not blocking)
+
+* Sessions are checked by the server, not by the browser clock: `expiresAt` has no time zone, so the website relies
+  on the 401 at the next request. Placeholder pages make no API call, so on those an expired session is noticed only
+  on the next real request. The F3–F4 screens will all make calls.
+* A staff account can sign in, but the dashboard answers 403. The page explains this; there are no staff screens yet.
+* The browser test is run locally against a live app; CI runs the Node and Java tests (it has no browser).

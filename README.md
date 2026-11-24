@@ -12,7 +12,7 @@ JSON API and a vanilla HTML/CSS/JavaScript website (served by the same applicati
 | Phase 0 | Maven / Spring Boot scaffold, `/health` | `main` | done |
 | Milestone 1 | Database persistence for accounts; physical JDBC transactions | `phase-1-database-persistence` | done |
 | Milestone 2 | Backend API for the customer journey (auth, menu, cart, payments, checkout, orders, dashboard) and end-to-end tests | `phase-2-backend` | done |
-| Milestone 3 | Customer website: F1 architecture and design system | `phase-3-frontend` | F1 done, awaiting review |
+| Milestone 3 | Customer website: F1 architecture and design system; F2 login, registration and dashboard | `phase-3-frontend` | F1 done; F2 done, awaiting review |
 
 Notes per milestone: [`docs/MILESTONE-1-NOTES.md`](docs/MILESTONE-1-NOTES.md),
 [`docs/MILESTONE-2-NOTES.md`](docs/MILESTONE-2-NOTES.md),
@@ -27,7 +27,7 @@ Notes per milestone: [`docs/MILESTONE-1-NOTES.md`](docs/MILESTONE-1-NOTES.md),
 | [`docs/FRONTEND-INTEGRATION.md`](docs/FRONTEND-INTEGRATION.md) | How the website uses the API, same-origin deployment, readiness and open decisions |
 | [`docs/END-TO-END-TESTING.md`](docs/END-TO-END-TESTING.md) | The end-to-end tests, a manual journey with `curl`, recorded results |
 | [`docs/MILESTONE-2-NOTES.md`](docs/MILESTONE-2-NOTES.md) | Design, schema and verification per phase (P1–P7), new types for the UML update |
-| [`docs/MILESTONE-3-NOTES.md`](docs/MILESTONE-3-NOTES.md) | Website phases (F1–), verification and defects found |
+| [`docs/MILESTONE-3-NOTES.md`](docs/MILESTONE-3-NOTES.md) | Website phases (F1, F2), verification and defects found |
 | [`docs/PLACEHOLDERS.md`](docs/PLACEHOLDERS.md) | What is still a placeholder or limitation |
 
 ## Quick start
@@ -58,7 +58,7 @@ export JAVA_HOME="$(/usr/libexec/java_home -v 21)"; export PATH="$JAVA_HOME/bin:
 mvn clean test
 ```
 
-Expected: `BUILD SUCCESS`, 212 tests in 42 test classes. Tests use private in-memory (or `target/`) H2 databases
+Expected: `BUILD SUCCESS`, 214 tests in 42 test classes. Tests use private in-memory (or `target/`) H2 databases
 and **never** touch the development database in `./data`; CI fails if a test run creates it.
 
 The website's JavaScript unit tests need only Node.js 18+ (no npm packages):
@@ -67,7 +67,9 @@ The website's JavaScript unit tests need only Node.js 18+ (no npm packages):
 node --test src/test/js/*.test.mjs
 ```
 
-GitHub Actions runs both on every push (`.github/workflows/ci.yml`).
+GitHub Actions runs both on every push (`.github/workflows/ci.yml`). A Playwright browser test of the sign-in,
+registration and dashboard flows (`src/test/browser/auth-dashboard.e2e.mjs`) runs locally against a running app; see
+[`docs/FRONTEND-ARCHITECTURE.md`](docs/FRONTEND-ARCHITECTURE.md#testing).
 
 ### Run
 
@@ -138,5 +140,6 @@ musecafe-prototype/
     ├── main/resources/                application.properties, schema.sql (all tables, idempotent)
     │   └── static/                    The website: HTML pages, css/, js/ (ES modules), assets/
     ├── test/java/                     Unit, repository, service, concurrency, HTTP, end-to-end and static-site tests
-    └── test/js/                       Node unit tests for the website's API client and helpers
+    ├── test/js/                       Node unit tests for the website's modules (API client, auth, redirects, dashboard)
+    └── test/browser/                  Playwright browser test (run locally against a live app)
 ```
