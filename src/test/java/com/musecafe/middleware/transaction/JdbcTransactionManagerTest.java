@@ -225,6 +225,46 @@ class JdbcTransactionManagerTest {
         assertEquals(List.of("setAutoCommit(false)", "rollback", "close"), database.calls.get(1));
     }
 
+    /**
+     * Regression: an {@link Error} thrown by the JDBC work (for example {@code StackOverflowError} or
+     * {@code OutOfMemoryError}) used to bypass the executor's rollback, leaving its short transaction bound to the
+     * thread with an open connection. The next unit of work on that thread then joined the stale transaction as a
+     * participant, so its commit never reached the database.
+     */
+    @Test
+    void executorRollsBackItsOwnTransactionWhenTheWorkThrowsAnError() {
+        TransactionalJdbcExecutor executor = new TransactionalJdbcExecutor(manager);
+
+        AssertionError error = new AssertionError("simulated fatal error");
+        assertSame(error, assertThrows(AssertionError.class, () -> executor.execute(connection -> {
+            throw error;
+        })), "the original Error propagates unchanged");
+
+        assertFalse(manager.isTransactionActive(), "no transaction is left bound to the thread");
+        assertEquals(List.of("setAutoCommit(false)", "rollback", "close"), database.calls.get(0));
+
+        // The next unit of work on this thread runs (and commits) in a transaction of its own.
+        Transaction next = manager.begin();
+        manager.commit(next);
+        assertEquals(TransactionStatus.COMMITTED, next.getStatus());
+        assertEquals(List.of("setAutoCommit(false)", "commit", "close"), database.calls.get(1));
+    }
+
+    @Test
+    void executorMarksTheCallersTransactionRollbackOnlyWhenTheWorkThrowsAnError() {
+        TransactionalJdbcExecutor executor = new TransactionalJdbcExecutor(manager);
+        Transaction owner = manager.begin();
+
+        assertThrows(StackOverflowError.class, () -> executor.execute(connection -> {
+            throw new StackOverflowError("simulated");
+        }));
+
+        assertTrue(owner.isRollbackOnly(), "a failed participant can never be committed by the owner");
+        assertThrows(IllegalStateException.class, () -> manager.commit(owner));
+        assertFalse(manager.isTransactionActive());
+        assertEquals(List.of("setAutoCommit(false)", "rollback", "close"), database.calls.get(0));
+    }
+
     @Test
     void deadlockAndLockTimeoutAreFlaggedAsConcurrencyConflicts() {
         assertTrue(TransactionalJdbcExecutor.translate(new SQLException("deadlock", "40001")).isConcurrencyConflict());

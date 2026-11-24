@@ -44,6 +44,7 @@ public class TransactionalJdbcExecutor {
     /**
      * @throws PersistenceException for SQL failures (flagged as a concurrency conflict on deadlock or lock timeout)
      * @throws RuntimeException     any unchecked exception thrown by the work, unchanged
+     * @throws Error                any error thrown by the work, unchanged (the transaction is rolled back first)
      */
     public <T> T execute(JdbcWork<T> work) {
         Objects.requireNonNull(work, "work");
@@ -55,7 +56,9 @@ public class TransactionalJdbcExecutor {
             PersistenceException failure = translate(e);
             rollbackKeepingFailure(transaction, failure);
             throw failure;
-        } catch (RuntimeException e) {
+        } catch (RuntimeException | Error e) {
+            // Errors too: otherwise the transaction stays bound to the thread with an open connection, and the next
+            // unit of work on this thread would silently join it instead of committing on its own.
             rollbackKeepingFailure(transaction, e);
             throw e;
         }
@@ -63,7 +66,7 @@ public class TransactionalJdbcExecutor {
         return result;
     }
 
-    private void rollbackKeepingFailure(Transaction transaction, RuntimeException failure) {
+    private void rollbackKeepingFailure(Transaction transaction, Throwable failure) {
         try {
             transactionManager.rollback(transaction);
         } catch (RuntimeException rollbackFailure) {
