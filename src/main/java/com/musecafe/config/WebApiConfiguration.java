@@ -6,6 +6,7 @@ import com.musecafe.account.controller.AuthController;
 import com.musecafe.account.service.AccountService;
 import com.musecafe.cart.controller.CartController;
 import com.musecafe.menu.controller.MenuController;
+import com.musecafe.order.controller.OrderController;
 import com.musecafe.middleware.routing.RequestRouter;
 import com.musecafe.middleware.security.AuthenticationManager;
 import com.musecafe.middleware.security.AuthorizationManager;
@@ -62,7 +63,7 @@ public class WebApiConfiguration {
     @Bean
     public ApiRoutes apiRoutes(RequestRouter requestRouter, AccountController accountController,
                                AuthController authController, MenuController menuController,
-                               CartController cartController) {
+                               CartController cartController, OrderController orderController) {
         ApiRoutes routes = new ApiRoutes(requestRouter);
         // P1: Login phase of the customer journey.
         routes.register("POST", "/api/accounts", accountController, "register");
@@ -77,6 +78,11 @@ public class WebApiConfiguration {
         routes.register("POST", "/api/cart/items", cartController, "addItem");
         routes.register("PUT", "/api/cart/items/{menuItemId}", cartController, "setQuantity");
         routes.register("DELETE", "/api/cart/items/{menuItemId}", cartController, "removeItem");
+        // P5: Checkout and Order Confirmation (signed-in customers; own orders only).
+        routes.register("POST", "/api/checkout", orderController, "checkout");
+        routes.register("GET", "/api/orders", orderController, "listOrders");
+        routes.register("GET", "/api/orders/{orderId}", orderController, "getOrder");
+        routes.register("POST", "/api/orders/{orderId}/payment", orderController, "retryPayment");
         return routes;
     }
 }
