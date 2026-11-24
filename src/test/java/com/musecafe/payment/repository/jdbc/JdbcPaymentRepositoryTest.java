@@ -148,23 +148,26 @@ class JdbcPaymentRepositoryTest {
     }
 
     @Test
-    void theDatabaseAllowsOneOpenAndOneSuccessfulPaymentPerPayableAndUniqueReceipts() {
+    void theDatabaseAllowsOneActivePaymentPerPayableAndUniqueReceipts() {
         UUID order = UUID.randomUUID();
-        repository.save(card(order, "5.00"));
+        CardPayment first = (CardPayment) repository.save(card(order, "5.00"));
         PaymentConflictException open = assertThrows(PaymentConflictException.class,
                 () -> repository.save(card(order, "5.00")));
         assertTrue(open.getMessage().contains("already has an open payment"), open.getMessage());
         repository.save(new CardPayment(order, PayableType.RESERVATION, money("5.00"), "same id, other type"));
 
+        Payment declined = repository.findById(first.getId()).orElseThrow();
+        ((CardPayment) declined).applyProcessorResponse(false, null, "Declined");
+        repository.save(declined);
+        repository.save(card(order, "5.00"));                 // after a decline, a new attempt is allowed
+
         UUID paidOrder = UUID.randomUUID();
         approvedCard(paidOrder, "5.00", "MC-20260301-UNIQ0001");
-        CardPayment second = (CardPayment) repository.save(card(paidOrder, "5.00"));       // a new PENDING attempt is allowed
-        Payment s = repository.findById(second.getId()).orElseThrow();
-        ((CardPayment) s).applyProcessorResponse(true, "STUB-AUTH-2", "Approved");
-        PaymentConflictException paid = assertThrows(PaymentConflictException.class, () -> repository.save(s));
+        PaymentConflictException paid = assertThrows(PaymentConflictException.class,
+                () -> repository.save(card(paidOrder, "5.00")),
+                "regression: no new PENDING attempt may sit next to a successful payment");
         assertTrue(paid.getMessage().contains("has already been paid"), paid.getMessage());
-        assertEquals(PaymentStatus.PENDING, repository.findById(second.getId()).orElseThrow().getStatus(),
-                "the rejected save changed nothing");
+        assertEquals(1, repository.findByPayable(paidOrder, PayableType.ORDER).size());
 
         assertThrows(PaymentConflictException.class,
                 () -> approvedCard(UUID.randomUUID(), "5.00", "MC-20260301-UNIQ0001"), "receipt numbers are unique");

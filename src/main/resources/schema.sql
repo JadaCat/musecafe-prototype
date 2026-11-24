@@ -71,9 +71,11 @@ CREATE INDEX IF NOT EXISTS IX_MENU_ITEMS_CATEGORY ON MENU_ITEMS (CATEGORY_ID);
 
 -- Milestone 2 (P4): FC-04 Payment (PH-14). One table for card and counter payments (METHOD_TYPE); PAYABLE_ID has no
 -- foreign key because a payment can belong to an order, a reservation or an event registration.
--- H2 has no partial indexes, so the two PH-14 uniqueness rules use generated columns that are NULL outside the rule
--- (a UNIQUE constraint ignores NULLs): at most one PENDING attempt and at most one historically successful payment
--- per payable. The receipt amount and method are the payment's own, so only its number and issue time are stored.
+-- PH-14 uniqueness: a payable has at most ONE active payment, i.e. one that is PENDING or has ever succeeded. This
+-- covers one open attempt, one successful payment, and no new attempt next to a successful one, in a single atomic
+-- check. H2 has no partial indexes, so ACTIVE_PAYABLE_ID is the payable id for an active payment and NULL otherwise
+-- (a UNIQUE constraint ignores NULLs); FAILED and VOIDED attempts never count.
+-- The receipt amount and method are the payment's own, so only its number and issue time are stored.
 CREATE TABLE IF NOT EXISTS PAYMENTS (
     ID                      UUID          NOT NULL,
     PAYABLE_ID              UUID          NOT NULL,
@@ -92,11 +94,10 @@ CREATE TABLE IF NOT EXISTS PAYMENTS (
     RECEIPT_ISSUED_AT       TIMESTAMP(9),
     CREATED_AT              TIMESTAMP(9)  NOT NULL,
     UPDATED_AT              TIMESTAMP(9)  NOT NULL,
-    OPEN_PAYABLE_ID         UUID GENERATED ALWAYS AS (CASE WHEN STATUS = 'PENDING' THEN PAYABLE_ID END),
-    SUCCESS_PAYABLE_ID      UUID GENERATED ALWAYS AS (CASE WHEN COMPLETED_AT IS NOT NULL THEN PAYABLE_ID END),
+    ACTIVE_PAYABLE_ID       UUID GENERATED ALWAYS AS
+                            (CASE WHEN STATUS = 'PENDING' OR COMPLETED_AT IS NOT NULL THEN PAYABLE_ID END),
     CONSTRAINT PK_PAYMENTS PRIMARY KEY (ID),
-    CONSTRAINT UK_PAYMENTS_OPEN_PER_PAYABLE UNIQUE (OPEN_PAYABLE_ID, PAYABLE_TYPE),
-    CONSTRAINT UK_PAYMENTS_SUCCESS_PER_PAYABLE UNIQUE (SUCCESS_PAYABLE_ID, PAYABLE_TYPE),
+    CONSTRAINT UK_PAYMENTS_ONE_ACTIVE_PER_PAYABLE UNIQUE (ACTIVE_PAYABLE_ID, PAYABLE_TYPE),
     CONSTRAINT UK_PAYMENTS_RECEIPT_NUMBER UNIQUE (RECEIPT_NUMBER),
     CONSTRAINT CK_PAYMENTS_PAYABLE_TYPE CHECK (PAYABLE_TYPE IN ('ORDER', 'RESERVATION', 'EVENT_REGISTRATION')),
     CONSTRAINT CK_PAYMENTS_METHOD_TYPE CHECK (METHOD_TYPE IN ('CARD', 'COUNTER')),
@@ -109,6 +110,13 @@ CREATE TABLE IF NOT EXISTS PAYMENTS (
         (RECEIPT_NUMBER IS NULL AND RECEIPT_ISSUED_AT IS NULL)
         OR (RECEIPT_NUMBER IS NOT NULL AND RECEIPT_ISSUED_AT IS NOT NULL AND COMPLETED_AT IS NOT NULL))
 );
+
+-- Upgrade for databases created by the first P4 schema (which had only one-open and one-successful constraints and
+-- therefore allowed a new PENDING attempt next to a successful payment). No-ops on a database created above.
+ALTER TABLE PAYMENTS ADD COLUMN IF NOT EXISTS ACTIVE_PAYABLE_ID UUID GENERATED ALWAYS AS
+    (CASE WHEN STATUS = 'PENDING' OR COMPLETED_AT IS NOT NULL THEN PAYABLE_ID END);
+ALTER TABLE PAYMENTS ADD CONSTRAINT IF NOT EXISTS UK_PAYMENTS_ONE_ACTIVE_PER_PAYABLE
+    UNIQUE (ACTIVE_PAYABLE_ID, PAYABLE_TYPE);
 
 CREATE INDEX IF NOT EXISTS IX_PAYMENTS_PAYABLE ON PAYMENTS (PAYABLE_ID, PAYABLE_TYPE);
 CREATE INDEX IF NOT EXISTS IX_PAYMENTS_COMPLETED_AT ON PAYMENTS (COMPLETED_AT);

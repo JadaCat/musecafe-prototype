@@ -46,9 +46,10 @@ import java.util.UUID;
  * Anything else means the object is stale: a {@link PaymentConflictException} is thrown, nothing is overwritten and
  * the caller's transaction is rolled back, so the service can reload.
  * <p>
- * <b>Uniqueness (PH-14).</b> The database allows at most one PENDING and at most one historically successful payment
- * per payable, and unique receipt numbers. A violation, for example from two concurrent attempts that both passed the
- * service's logical check, is reported as a {@link PaymentConflictException}.
+ * <b>Uniqueness (PH-14).</b> The database allows at most one <em>active</em> payment per payable (PENDING, or ever
+ * successful), which covers one open attempt, one successful payment and no new attempt next to a successful one;
+ * receipt numbers are unique. A violation, for example from two concurrent attempts that both passed the service's
+ * logical check, is reported as a {@link PaymentConflictException} before the processor is ever called.
  */
 public class JdbcPaymentRepository implements PaymentRepository {
 
@@ -101,7 +102,7 @@ public class JdbcPaymentRepository implements PaymentRepository {
                 updatePayment(connection, payment, stored.get().status());
                 return payment;
             } catch (SQLException e) {
-                throw translate(e, payment);
+                throw translate(e, payment, connection);
             }
         });
     }
@@ -264,21 +265,35 @@ public class JdbcPaymentRepository implements PaymentRepository {
         }
     }
 
-    private static RuntimeException translate(SQLException e, Payment payment) throws SQLException {
+    private static RuntimeException translate(SQLException e, Payment payment, Connection connection)
+            throws SQLException {
         if (SQLSTATE_UNIQUE_VIOLATION.equals(e.getSQLState())) {
             String message = e.getMessage() == null ? "" : e.getMessage().toUpperCase(Locale.ROOT);
             String payable = payment.getPayableType() + " " + payment.getPayableId();
-            if (message.contains("UK_PAYMENTS_OPEN_PER_PAYABLE")) {
-                return new PaymentConflictException(payable + " already has an open payment");
-            }
-            if (message.contains("UK_PAYMENTS_SUCCESS_PER_PAYABLE")) {
-                return new PaymentConflictException(payable + " has already been paid");
+            // One active payment per payable (also matches the two narrower constraints of the first P4 schema).
+            if (message.contains("UK_PAYMENTS_ONE_ACTIVE_PER_PAYABLE") || message.contains("UK_PAYMENTS_OPEN_PER_PAYABLE")
+                    || message.contains("UK_PAYMENTS_SUCCESS_PER_PAYABLE")) {
+                return new PaymentConflictException(payable
+                        + (hasOtherSuccessfulPayment(connection, payment) ? " has already been paid"
+                                                                          : " already has an open payment"));
             }
             if (message.contains("UK_PAYMENTS_RECEIPT_NUMBER")) {
                 return new PaymentConflictException("Receipt number already used; retry to issue a new one");
             }
         }
         throw e;                                         // the executor reports other SQL failures
+    }
+
+    private static boolean hasOtherSuccessfulPayment(Connection connection, Payment payment) throws SQLException {
+        try (PreparedStatement ps = connection.prepareStatement("SELECT 1 FROM PAYMENTS WHERE PAYABLE_ID = ? "
+                + "AND PAYABLE_TYPE = ? AND COMPLETED_AT IS NOT NULL AND ID <> ?")) {
+            ps.setObject(1, payment.getPayableId());
+            ps.setString(2, payment.getPayableType().name());
+            ps.setObject(3, payment.getId());
+            try (ResultSet rs = ps.executeQuery()) {
+                return rs.next();
+            }
+        }
     }
 
     // ------------------------------------------------------------------ reads

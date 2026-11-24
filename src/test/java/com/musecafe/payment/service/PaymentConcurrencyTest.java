@@ -41,6 +41,10 @@ class PaymentConcurrencyTest {
     static final class RacingRepository implements PaymentRepository {
         private final PaymentRepository delegate;
         volatile CyclicBarrier afterOpenCheck;
+        /** The thread that is held after its checks until {@code release} opens; {@code reached} signals arrival. */
+        volatile Thread heldThread;
+        final java.util.concurrent.CountDownLatch reached = new java.util.concurrent.CountDownLatch(1);
+        final java.util.concurrent.CountDownLatch release = new java.util.concurrent.CountDownLatch(1);
 
         RacingRepository(PaymentRepository delegate) {
             this.delegate = delegate;
@@ -49,6 +53,16 @@ class PaymentConcurrencyTest {
         @Override
         public Optional<Payment> findOpenByPayable(UUID payableId, PayableType payableType) {
             Optional<Payment> result = delegate.findOpenByPayable(payableId, payableType);
+            if (Thread.currentThread() == heldThread) {
+                reached.countDown();
+                try {
+                    if (!release.await(10, TimeUnit.SECONDS)) {
+                        throw new IllegalStateException("not released");
+                    }
+                } catch (InterruptedException e) {
+                    throw new IllegalStateException(e);
+                }
+            }
             CyclicBarrier barrier = afterOpenCheck;
             if (barrier != null) {
                 try {
@@ -170,12 +184,42 @@ class PaymentConcurrencyTest {
 
         assertEquals(1, successes(outcomes), "exactly one request wins: " + outcomes);
         Throwable lost = failure(outcomes);
-        assertInstanceOf(PaymentConflictException.class, lost, "the database rejects the second open payment");
-        assertTrue(lost.getMessage().contains("already has an open payment"), lost.getMessage());
+        assertInstanceOf(PaymentConflictException.class, lost, "the database rejects the second attempt");
+        // Depending on timing the winner is still PENDING or already COMPLETED when the loser inserts.
+        assertTrue(lost.getMessage().contains("already has an open payment")
+                || lost.getMessage().contains("has already been paid"), lost.getMessage());
         assertEquals(1, processor.tokens.size(), "the losing request never reached the processor");
         List<PaymentResult> history = service.getPaymentHistory(orderId, PayableType.ORDER);
         assertEquals(1, history.size());
         assertEquals(PaymentStatus.COMPLETED, history.get(0).getStatus());
+    }
+
+    /**
+     * Regression (found while running the P3 suite): a second attempt that passed the service's "no open or
+     * successful payment" check, but was delayed until the first attempt had COMPLETED, was then inserted as a new
+     * PENDING attempt (neither "one open" nor "one successful" was violated) and sent to the processor: a second
+     * charge for a paid order. The database now allows only one active (pending or successful) payment per payable,
+     * so the delayed attempt is rejected before the processor is called.
+     */
+    @Test
+    void aDelayedSecondAttemptForAnOrderPaidInTheMeantimeNeverReachesTheProcessor() throws Exception {
+        UUID orderId = UUID.randomUUID();
+        Future<PaymentResult> delayed = pool.submit(() -> {
+            repository.heldThread = Thread.currentThread();      // held right after its checks passed
+            return service.processCardPayment(order(orderId, "9.00"), "tok_visa");
+        });
+        assertTrue(repository.reached.await(10, TimeUnit.SECONDS));
+
+        PaymentResult first = service.processCardPayment(order(orderId, "9.00"), "tok_visa");   // completes fully
+        assertEquals(PaymentStatus.COMPLETED, first.getStatus());
+        repository.release.countDown();
+
+        java.util.concurrent.ExecutionException e = org.junit.jupiter.api.Assertions.assertThrows(
+                java.util.concurrent.ExecutionException.class, () -> delayed.get(30, TimeUnit.SECONDS));
+        assertInstanceOf(PaymentConflictException.class, e.getCause());
+        assertTrue(e.getCause().getMessage().contains("has already been paid"), e.getCause().getMessage());
+        assertEquals(1, processor.tokens.size(), "the delayed attempt never reached the processor");
+        assertEquals(1, service.getPaymentHistory(orderId, PayableType.ORDER).size());
     }
 
     @Test
