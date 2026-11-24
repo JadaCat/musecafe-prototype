@@ -1,13 +1,11 @@
 package com.musecafe.cart.controller;
 
-import com.musecafe.account.service.AccountService;
+import com.musecafe.account.controller.CustomerIdentity;
 import com.musecafe.cart.service.CartService;
-import com.musecafe.common.Role;
 import com.musecafe.common.ValidationException;
 import com.musecafe.middleware.routing.BaseController;
 import com.musecafe.middleware.routing.Request;
 import com.musecafe.middleware.routing.Response;
-import com.musecafe.middleware.security.AccessDeniedException;
 import com.musecafe.middleware.security.AuthenticationManager;
 import com.musecafe.middleware.security.AuthorizationManager;
 import com.musecafe.middleware.security.Session;
@@ -17,20 +15,20 @@ import java.util.UUID;
 /**
  * The customer's cart over HTTP (Milestone 2 P3). Every action needs a signed-in CUSTOMER (401 / 403 otherwise).
  * <p>
- * <b>Identity.</b> The customer id is resolved from the session's account through {@link AccountService}; no
+ * <b>Identity.</b> The customer id is resolved from the session's account through {@link CustomerIdentity}; no
  * customer or cart id is ever read from the request, so a customer can only ever see and change their own cart.
  * Only {@code menuItemId} and {@code quantity} are read.
  */
 public class CartController extends BaseController {
 
     private final CartService cartService;
-    private final AccountService accountService;
+    private final CustomerIdentity customerIdentity;
 
-    public CartController(CartService cartService, AccountService accountService,
+    public CartController(CartService cartService, CustomerIdentity customerIdentity,
                           AuthenticationManager authenticationManager, AuthorizationManager authorizationManager) {
         super(authenticationManager, authorizationManager);
         this.cartService = Objects.requireNonNull(cartService, "cartService");
-        this.accountService = Objects.requireNonNull(accountService, "accountService");
+        this.customerIdentity = Objects.requireNonNull(customerIdentity, "customerIdentity");
     }
 
     @Override
@@ -68,19 +66,10 @@ public class CartController extends BaseController {
                 parseQuantity(quantity)));
     }
 
-    /**
-     * @return the customer id of the signed-in account
-     * @throws com.musecafe.middleware.security.AuthenticationRequiredException without a valid session (401)
-     * @throws AccessDeniedException for an account that is not a customer (403)
-     */
+    /** 401 without a valid session, 403 for an account that is not a customer. */
     private UUID requireCustomer(Request request) {
         Session session = requireSession(request);
-        requireAnyRole(session, Role.CUSTOMER);
-        UUID customerId = accountService.getAccountSummary(session.getAccountId()).getCustomerId();
-        if (customerId == null) {
-            throw new AccessDeniedException("Only customer accounts have a cart");
-        }
-        return customerId;
+        return customerIdentity.requireCustomerId(session);
     }
 
     private static int parseQuantity(String value) {

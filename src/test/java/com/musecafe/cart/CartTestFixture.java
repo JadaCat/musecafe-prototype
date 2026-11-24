@@ -21,7 +21,7 @@ import java.util.UUID;
 /** Real account, menu and cart modules on one private in-memory database, for cart tests. */
 public final class CartTestFixture {
 
-    static final AuditLogger NO_AUDIT = new AuditLogger() {
+    public static final AuditLogger NO_AUDIT = new AuditLogger() {
         @Override
         public void record(AuditEntry entry) {
         }
@@ -33,7 +33,7 @@ public final class CartTestFixture {
     };
 
     /** A trivial hasher: these tests are about carts, not passwords (PBKDF2 would only slow them down). */
-    static final PasswordHasher PLAIN = new PasswordHasher() {
+    public static final PasswordHasher PLAIN = new PasswordHasher() {
         @Override
         public String hash(String rawPassword) {
             return "plain:" + rawPassword;

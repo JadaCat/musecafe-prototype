@@ -23,11 +23,14 @@ import java.util.Objects;
  * object body, then path variables. A path variable such as {@code orderId} therefore can never be overridden by the
  * body or the query string. {@code Request} holds string values only, so a JSON body must be one flat object whose
  * values are strings, numbers, booleans or null; numbers keep their exact decimal text (for example {@code 4.50}).
- * The session token is read from {@code Authorization: Bearer <token>}.
+ * The session token is read from {@code Authorization: Bearer <token>}. The {@code Idempotency-Key} header (P5)
+ * becomes the {@code idempotencyKey} parameter and overrides any body or query value of that name.
  */
 public class ApiRequestMapper {
 
     static final int MAX_BODY_BYTES = 64 * 1024;
+    static final String IDEMPOTENCY_KEY_HEADER = "Idempotency-Key";
+    static final String IDEMPOTENCY_KEY_PARAMETER = "idempotencyKey";
 
     private final ObjectMapper objectMapper;
 
@@ -55,6 +58,11 @@ public class ApiRequestMapper {
         }
         if (!isFormPost(http)) {
             parameters.putAll(readJsonBody(http));
+        }
+        parameters.remove(IDEMPOTENCY_KEY_PARAMETER);       // only ever from the header
+        String idempotencyKey = http.getHeader(IDEMPOTENCY_KEY_HEADER);
+        if (idempotencyKey != null) {
+            parameters.put(IDEMPOTENCY_KEY_PARAMETER, idempotencyKey.trim());
         }
         parameters.putAll(pathVariables);
         return new Request(http.getMethod().toUpperCase(Locale.ROOT), dispatchPath, parameters, bearerToken(http));

@@ -35,4 +35,12 @@ public interface CartService {
 
     /** Removes every line (the cart stays open). A customer without a cart gets an empty view. */
     CartView clear(UUID customerId);
+
+    /**
+     * Checkout (P5): locks the customer's open cart, marks it CHECKED_OUT and returns its lines. Intended to run inside
+     * the caller's transaction (it joins it), so that if the order cannot be created the cart stays open unchanged.
+     *
+     * @throws EmptyCartException if the customer has no open cart or it is empty
+     */
+    CheckedOutCart checkOut(UUID customerId);
 }

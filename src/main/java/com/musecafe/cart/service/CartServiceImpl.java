@@ -103,6 +103,19 @@ public class CartServiceImpl implements CartService {
         return cart.map(this::toView).orElseGet(CartView::empty);
     }
 
+    @Override
+    public CheckedOutCart checkOut(UUID customerId) {
+        Objects.requireNonNull(customerId, "customerId");
+        return inTransaction(() -> {                       // joins the caller's (checkout) transaction
+            Cart cart = cartRepository.findOpenByCustomer(customerId)
+                    .filter(c -> !c.isEmpty())
+                    .orElseThrow(() -> new EmptyCartException("The cart is empty"));
+            cart.markCheckedOut();
+            cartRepository.save(cart);
+            return new CheckedOutCart(cart.getId(), cart.getItems());
+        });
+    }
+
     // ------------------------------------------------------------------ internals
 
     /** Applies the change to the locked open cart, creating it if needed; retried once if a cart was created concurrently. */

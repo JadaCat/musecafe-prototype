@@ -113,6 +113,21 @@ public class Cart extends BaseEntity {
         }
     }
 
+    /**
+     * OPEN → CHECKED_OUT, when an order is placed from this cart (P5). A checked-out cart never changes again; the
+     * customer's next addition creates a new open cart.
+     *
+     * @throws IllegalStateException if the cart is not open or is empty
+     */
+    public void markCheckedOut() {
+        requireOpen();
+        if (items.isEmpty()) {
+            throw new IllegalStateException("An empty cart cannot be checked out");
+        }
+        status = CartStatus.CHECKED_OUT;
+        markUpdated();
+    }
+
     public Optional<CartItem> findItem(UUID menuItemId) {
         return Optional.ofNullable(items.get(menuItemId));
     }

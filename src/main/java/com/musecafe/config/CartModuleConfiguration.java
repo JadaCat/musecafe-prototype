@@ -1,5 +1,6 @@
 package com.musecafe.config;
 
+import com.musecafe.account.controller.CustomerIdentity;
 import com.musecafe.account.service.AccountService;
 import com.musecafe.cart.controller.CartController;
 import com.musecafe.cart.repository.CartRepository;
@@ -29,10 +30,16 @@ public class CartModuleConfiguration {
         return new CartServiceImpl(cartRepository, menuService, museCafeTransactionManager);
     }
 
+    /** Resolves the customer of a session for the cart and order controllers. */
     @Bean
-    public CartController cartController(CartService cartService, AccountService accountService,
+    public CustomerIdentity customerIdentity(AccountService accountService, AuthorizationManager authorizationManager) {
+        return new CustomerIdentity(accountService, authorizationManager);
+    }
+
+    @Bean
+    public CartController cartController(CartService cartService, CustomerIdentity customerIdentity,
                                          AuthenticationManager authenticationManager,
                                          AuthorizationManager authorizationManager) {
-        return new CartController(cartService, accountService, authenticationManager, authorizationManager);
+        return new CartController(cartService, customerIdentity, authenticationManager, authorizationManager);
     }
 }

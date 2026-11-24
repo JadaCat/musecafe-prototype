@@ -67,6 +67,19 @@ class CartTest {
     }
 
     @Test
+    void checkingOutClosesTheCartForGood() {
+        Cart cart = new Cart(UUID.randomUUID());
+        assertThrows(IllegalStateException.class, cart::markCheckedOut, "an empty cart cannot be checked out");
+        cart.addItem(latte, 2);
+        cart.markCheckedOut();
+        assertEquals(CartStatus.CHECKED_OUT, cart.getStatus());
+        assertFalse(cart.isOpen());
+        assertThrows(IllegalStateException.class, () -> cart.addItem(muffin, 1));
+        assertThrows(IllegalStateException.class, cart::markCheckedOut);
+        assertEquals(2, cart.getItemCount(), "its lines are kept");
+    }
+
+    @Test
     void reconstructionOrdersLinesAndACheckedOutCartCannotChange() {
         LocalDateTime t0 = LocalDateTime.of(2026, 5, 1, 10, 0);
         UUID id = UUID.randomUUID();

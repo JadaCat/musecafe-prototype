@@ -98,6 +98,20 @@ class ApiRequestMapperTest {
         assertEquals("tok-1", mapper.toRequest(http, "/api/me", Map.of()).getSessionToken());
     }
 
+    @Test
+    void theIdempotencyKeyComesOnlyFromItsHeader() {
+        MockHttpServletRequest http = json("POST", "{\"idempotencyKey\":\"from-body\",\"cardToken\":\"tok_visa\"}");
+        http.addParameter("idempotencyKey", "from-query");
+        assertNull(mapper.toRequest(http, "/api/checkout", Map.of()).getParameter("idempotencyKey"),
+                "body and query values are discarded");
+
+        MockHttpServletRequest withHeader = json("POST", "{\"idempotencyKey\":\"from-body\",\"cardToken\":\"tok_visa\"}");
+        withHeader.addHeader("Idempotency-Key", "  key-123  ");             // a body can be read only once
+        Request request = mapper.toRequest(withHeader, "/api/checkout", Map.of());
+        assertEquals("key-123", request.getParameter("idempotencyKey"));
+        assertEquals("tok_visa", request.getParameter("cardToken"));
+    }
+
     private static MockHttpServletRequest withAuthorization(String value) {
         MockHttpServletRequest http = new MockHttpServletRequest("GET", "/api/me");
         http.addHeader("Authorization", value);
