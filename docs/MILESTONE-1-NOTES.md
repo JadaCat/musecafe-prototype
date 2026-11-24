@@ -68,8 +68,15 @@ No existing constructor, method signature, interface or service class was change
 | `JdbcUserAccountRepositoryTest` | yes | Round trip incl. nanosecond timestamps, hash-only storage, updates, finders, duplicate e-mail, commit vs rollback, isolation, `FOR UPDATE` wait-then-recount |
 | `AccountServicePersistenceTest` | yes | The unchanged `AccountServiceImpl` on the real repository: registration, rollback after a late failure, password change, login recording, last-administrator rule, 5 rounds of two administrators revoking each other with the race window forced open (`PausingRepository`) |
 | `PersistenceAcrossRestartTest` | yes (file) | Register through the Spring context, close it, start a new one on the same file: account, profile, UUIDs, timestamps and password all intact |
+| `MuseCafeApplicationTests` | yes (memory) | The Spring context loads with the persistence wiring, on an in-memory database, with the custom transaction manager |
 
-`PersistenceAcrossRestartTest` writes its database to `target/restart-test-db/` (deleted by `mvn clean`), never to `./data`.
+**Test database isolation.** Automated tests never use the developer database `./data/musecafedb`.
+`src/test/resources/config/application.properties` (test class path only, loaded after the main
+`application.properties`) gives every Spring context started by a test its own in-memory H2 database
+(`jdbc:h2:mem:musecafe-test-<random uuid>`); `schema.sql` still runs against it. The repository and service tests
+use `support/TestDatabase` (a private in-memory database each). `PersistenceAcrossRestartTest` needs a file, so it
+passes its own URL under `target/restart-test-db/` (deleted by `mvn clean`) as a command-line argument.
+The CI workflow fails if a test run creates `./data`.
 
 ## Verification record
 
@@ -86,7 +93,41 @@ minimal stand-ins for these runs only (not part of the project).
 | Mutation: physical commit removed | 4 transaction-manager tests fail |
 | Mutation: `FOR UPDATE` removed from `countActiveByRole` | lock-wait test fails |
 | Mutation: all row locking removed | lock-wait test and concurrent-revocation test fail ("both revocations succeeded") |
-| `PersistenceAcrossRestartTest`, `MuseCafeApplicationTests` (need the Spring Boot runtime) | **not run in the sandbox: run `mvn clean test`** |
+| `PersistenceAcrossRestartTest`, `MuseCafeApplicationTests` (need the Spring Boot runtime) | not run in that sandbox; **both pass under `mvn clean test` in GitHub Actions** (see below) |
+
+### Full `mvn clean test` in GitHub Actions (Java 21)
+
+Workflow `.github/workflows/ci.yml`: `ubuntu-latest`, Temurin Java 21.0.13, real Maven Central dependencies (no
+stand-ins), `mvn -B clean test`.
+
+| Run | Commit | Tests | Result |
+|---|---|---|---|
+| #1 (`claude/stoic-pasteur-lxowvd`) | `7706a45` | 42 run, 0 failures, 0 errors, 0 skipped | BUILD SUCCESS |
+| #2 (`phase-1-database-persistence`) | `7706a45` | 42 run, 0 failures, 0 errors, 0 skipped | BUILD SUCCESS |
+| #3 (`phase-1-database-persistence`, after review fixes) | `0e9d31f` | 44 run (42 + 2 new regression tests), 0 failures, 0 errors, 0 skipped; `./data` not created | BUILD SUCCESS |
+
+The 42 tests of runs #1 and #2 are all six original test classes, **including the Spring Boot tests
+`PersistenceAcrossRestartTest` and `MuseCafeApplicationTests`**: `JdbcTransactionManagerTest` (14),
+`JdbcUserAccountRepositoryTest` (11), `AccountServicePersistenceTest` (9), `UserAccountReconstructionTest` (6),
+`PersistenceAcrossRestartTest` (1), `MuseCafeApplicationTests` (1). The same suite also passed three consecutive
+local runs on Java 21.0.13 / Maven 3.9.11.
+
+### Independent code review corrections
+
+| Finding | Outcome |
+|---|---|
+| `MuseCafeApplicationTests` used the developer database `./data/musecafedb` | **Fixed** (`88e80d2`): isolated in-memory test database, asserted by the test and checked by CI (see *Test database isolation*). Verified locally: with `./data/musecafedb` present its SHA-256, size and modification time are unchanged by `mvn clean test`; with it absent, `./data` is not created. |
+| `JdbcUserAccountRepository.save()` never deletes a stored customer profile | **No change needed.** The domain model does not support removing a profile: `UserAccount.customerProfile` is only ever set, by `attachCustomerProfile` (registration) or `restoreCustomerProfile` (reconstruction), and both refuse if a profile is already attached. No method of `UserAccount` and no `AccountService` operation clears it, and deactivation keeps it (the profile id is the `customerId` other modules hold). An account that had a profile therefore always saves with that same profile, so the update/insert in `saveProfile` is complete. Adding a delete would be functionality the design does not have. |
+| `JdbcTransactionManager` leaks, commit/rollback, nesting | Manager: no defect found (owner/participant depth, rollback-only at owner commit, commit-failure rollback, rollback-failure discard, begin failure, stale bindings and request cleanup are each covered by an existing test, and every completion path unbinds and closes the connection). **Defect fixed in `TransactionalJdbcExecutor`** (`0e9d31f`): it rolled back only on `RuntimeException`. An `Error` from JDBC work left the executor's own transaction bound to the thread with an open connection, so the next unit of work on that thread joined it and its commit never reached the database; inside a caller's transaction the owner was not marked rollback-only. It now rolls back on `RuntimeException` and `Error`. Two regression tests in `JdbcTransactionManagerTest` failed before the fix and pass after it. |
+
+Not changed (pre-existing J3 code, outside Milestone 1): `AccountServiceImpl.inTransaction` and
+`RequestRouter.dispatch` also handle only `RuntimeException`, so an `Error` escaping a service transaction still
+skips the owner's rollback. After the executor fix that owner is rollback-only, so its partial work can never be
+committed, but it stays bound to the thread: the next `begin()` on that thread joins it, and that later work is
+rolled back with it instead of being committed, until `rollbackActiveTransaction()` clears the binding (which
+`RequestRouter` also skips when an `Error` escapes). The robust fix is to treat `Error` like `RuntimeException`
+in `inTransaction` and run the router's cleanup in a `finally` block. Both classes are frozen J3 code, so this is
+recommended as an approved follow-up rather than changed here.
 
 Defects found and fixed during verification (all in tests, none in the implementation):
 * The concurrency test seeded administrators that held only ADMINISTRATOR, so the separate "at least one role" rule
