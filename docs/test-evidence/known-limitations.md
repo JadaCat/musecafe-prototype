@@ -7,20 +7,27 @@ This document keeps three kinds of finding apart:
   of a functional test case.
 * **Test-coverage limitations.**
 
-No finding in this document was fixed in T2. The application code is unchanged from `79b330b`.
+Apart from DEF-T2-01, whose correction was approved and applied (front end only, `pages/cart.js`), nothing in this
+document was changed in the application.
 
 ## Defects
 
 ### DEF-T2-01 — The + button stays enabled after typing the maximum quantity (99)
 
+**Status: Resolved.** It was found in the original T2 execution, its correction was approved, and the fix was
+verified in the post-fix run. The original observation is kept below.
+
 | | |
 |---|---|
-| Found by | `coverage-gaps.e2e.mjs`, TC-06, at all three screen sizes |
-| Severity | Low: a user-interface state defect. The 99-unit limit is still enforced: pressing + sends no request and shows an "at most 99" explanation, and the server refuses a 100th unit (400, "A cart line can hold at most 99…") |
-| Reproduction | In the cart, type 99 in a line's quantity field and press Enter. After the server confirms ("quantity updated to 99"), the + button for that line is still enabled. Reaching 99 with the + button, or reloading the page, correctly disables it |
-| Observed cause | A trace of the cart page showed that, after the page re-rendered from the server's cart (with + disabled), the shared "busy" handler then set the new + button's `disabled` back to `false`. One Enter commits the typed value through both the field's `keydown` handler and its `change` event, so the busy/un-busy bookkeeping in `pages/cart.js` (`act` / `setBusy`) runs out of step with the re-render. `setBusy(false)` treats a freshly rendered control with no saved state as enabled |
-| Proposed minimal correction (not applied) | In `setBusy(false)`, only restore controls that `setBusy(true)` disabled (skip elements without the saved marker), and ignore a typed commit while another change is in flight. Front-end only, a few lines; to be approved before any change |
-| Affected test case | TC-06, recorded as **Partially passed** |
+| Found by | `coverage-gaps.e2e.mjs`, TC-06, at all three screen sizes (original execution, `logs/browser-coverage-gaps.log`) |
+| Severity | Low: a user-interface state defect. The 99-unit limit was still enforced: pressing + sent no request and showed an "at most 99" explanation, and the server refuses a 100th unit (400, "A cart line can hold at most 99…") |
+| Original observation | In the cart, type 99 in a line's quantity field and press Enter. After the server confirmed ("quantity updated to 99"), the + button for that line was still enabled. Reaching 99 with the + button, or reloading the page, correctly disabled it. Screenshot: `screenshots/TC-06-DEF-T2-01-before-fix-desktop.png` |
+| Original hypothesis (T2 report) | Duplicate processing of one Enter press (keydown and `change`) running the busy/un-busy bookkeeping out of step with the re-render |
+| **Confirmed root cause** | Not a duplicate request: exactly one PUT was sent. An instrumented trace (cart page, Chromium) showed this sequence. (1) Enter starts an update: the page marks its controls busy and sends one PUT. (2) When the server answers, the page clears the busy state and re-renders the cart from the response. Removing the old, focused and edited quantity field during the re-render makes the browser fire that field's `change` event **synchronously, mid-render**, while the field is still attached and the cart is no longer busy. (3) That event started a second, overlapping update cycle. Its busy step ran on the outgoing controls; its update found nothing to send (99 already matched the new cart); then its un-busy step ran on the **newly rendered** controls. `setBusy(false)` treated a control with no saved state as enabled, so it switched the new + on. The same overlap could re-enable + on an unavailable line after a typed change; the regression checks confirmed this against the original code |
+| **Correction** | `src/main/resources/static/js/pages/cart.js` only. (a) A page-level `acting` flag spans the whole change, including its re-render, so a typed commit or click that arrives meanwhile is ignored (`act` now wraps the existing logic, renamed `applyChange`, in a `try`/`finally`). (b) `setBusy(false)` restores only controls that `setBusy(true)` disabled (those carrying its saved marker); freshly rendered controls keep the state the server's cart gave them. No back-end change; the 1–99 rule is unchanged |
+| **Regression tests** | TC-06 in `coverage-gaps.e2e.mjs`, at three sizes: 99 by typing disables +; + at 99 sends nothing; − re-enables +; repeated Enter sends one update; rapid typed and clicked changes leave every control matching the server; keyboard + and −; + stays disabled on an unavailable line after a typed change. Against the original code these failed 7 checks (`logs/post-fix/browser-coverage-gaps-against-unfixed-code.log`) |
+| **Verification** | Post-fix run on 2026-11-24, 18:04–18:09 UTC: coverage-gaps 60/60, all nine browser suites 845/845, Java 219/219, Node 140/140 (`logs/post-fix/`). Screenshot `screenshots/TC-06-cart-at-99-after-fix-desktop.png` shows + disabled at 99 |
+| Affected test case | TC-06: **Partially passed** in the original execution, **Pass** after the fix |
 
 No other defects were found in T2.
 

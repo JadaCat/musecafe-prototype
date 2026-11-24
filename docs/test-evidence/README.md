@@ -1,26 +1,30 @@
 # Test evidence — Milestone 5 (CEN 4021 Deliverable 5)
 
 Evidence from executing the 20-case functional test matrix ([`../FUNCTIONAL-TEST-MATRIX.md`](../FUNCTIONAL-TEST-MATRIX.md))
-on 2026-11-24. The application code is identical to baseline commit `79b330b` (branch `phase-3-frontend`).
+on 2026-11-24, branch `phase-3-frontend`. There are two executions:
+
+* the **original execution** at baseline `79b330b` ([`logs/`](logs/)), which found defect DEF-T2-01;
+* the **post-fix verification** after the approved correction to `pages/cart.js`
+  ([`logs/post-fix/`](logs/post-fix/)).
 
 | File | Contents |
 |---|---|
 | [`environment.md`](environment.md) | Date and times, OS, Java, Maven, Node, browser, commit, database configuration |
 | [`automated-test-results.md`](automated-test-results.md) | Per-suite counts (tests, passed, failed, skipped) with log links |
 | [`functional-test-results.md`](functional-test-results.md) | **The 20 test cases:** objective, preconditions, procedure, expected and actual results, status, evidence, execution type |
-| [`known-limitations.md`](known-limitations.md) | Defect DEF-T2-01, known limitations L-01–L-10, test-coverage limitations C-01–C-06 |
+| [`known-limitations.md`](known-limitations.md) | Defect DEF-T2-01 (resolved: observation, root cause, correction, verification), known limitations L-01–L-10, test-coverage limitations C-01–C-06 |
 | [`manual-test-checklist.md`](manual-test-checklist.md) | Six manual scripts (M-01–M-06) with blank fields for a human tester; **not executed** |
 | `logs/` | Execution output (see below) |
-| `screenshots/` | 24 screenshots named by test ID, reduced in size for the repository |
+| `screenshots/` | 25 screenshots named by test ID, reduced in size for the repository |
 
 ## Results at a glance
 
-| Suite | Result |
-|---|---|
-| Java (`mvn -B clean test`) | 219 tests: 219 passed, 0 failed, 0 skipped |
-| JavaScript (`node --test`) | 140 tests: 140 passed, 0 failed, 0 skipped |
-| Browser (`tools/run-browser-tests.sh`, 9 suites) | 830 checks: 827 passed, **3 failed** (DEF-T2-01, the same check at three sizes) |
-| Functional test cases | 19 Pass, 1 Partially passed (TC-06), 0 Fail |
+| Suite | Original execution | Post-fix verification (final) |
+|---|---|---|
+| Java (`mvn -B clean test`) | 219 tests: 219 passed | 219 tests: 219 passed |
+| JavaScript (`node --test`) | 140 tests: 140 passed | 140 tests: 140 passed |
+| Browser (`tools/run-browser-tests.sh`, 9 suites) | 830 checks: 827 passed, **3 failed** (DEF-T2-01) | 845 checks (TC-06 regression checks added): **845 passed** |
+| Functional test cases | 19 Pass, 1 Partially passed (TC-06) | **20 Pass** |
 
 ## Logs
 
@@ -38,12 +42,15 @@ on 2026-11-24. The application code is identical to baseline commit `79b330b` (b
 | `logs/browser-orders.log` | `orders.e2e.mjs` | TC-12, 14, 18 |
 | `logs/browser-coverage-gaps.log` | `coverage-gaps.e2e.mjs` (new in T2) | TC-01 (observation), 06, 14, 19 |
 | `logs/browser-lifecycle.log` | `lifecycle.e2e.mjs` (new in T2) | TC-03 (genuine expiry), TC-17 (restart) |
+| `logs/post-fix/*` | The same commands, rerun after the DEF-T2-01 correction | All (final results) |
+| `logs/post-fix/browser-coverage-gaps-against-unfixed-code.log` | The extended TC-06 checks run against the original `cart.js` (7 FAILs), showing they detect the defect | TC-06 |
 
 ## Screenshots
 
 Each file is named `TC-<id>-<what it shows>-<size>.png` (desktop 1280 px wide; tablet 768; mobile shots are
-iPhone 13 at half resolution). Each test ID has one or two screenshots. TC-06's screenshot shows defect DEF-T2-01:
-the + button is enabled at 99.
+iPhone 13 at half resolution). Each test ID has one or two screenshots. TC-06 has two screenshots:
+`TC-06-DEF-T2-01-before-fix-desktop.png` (+ wrongly enabled at 99) and `TC-06-cart-at-99-after-fix-desktop.png`
+(+ disabled).
 
 ## Reproducing
 

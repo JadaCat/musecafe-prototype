@@ -1,7 +1,31 @@
 # Automated test results (Milestone 5, Phase T2)
 
 These results are from runs on 2026-11-24, in the environment described in [`environment.md`](environment.md). They
-are actual results from this execution, not copied from earlier reports.
+are actual results from this execution, not copied from earlier reports. Two executions are recorded:
+
+* the **original execution**, which found DEF-T2-01;
+* the **post-fix verification** after its approved correction.
+
+## Post-fix verification (final results)
+
+Run on 2026-11-24, 18:04–18:09 UTC, after the DEF-T2-01 correction (`src/main/resources/static/js/pages/cart.js`).
+Logs are in [`logs/post-fix/`](logs/post-fix/).
+
+| Suite | Tests / checks | Passed | Failed | Skipped | Log |
+|---|---|---|---|---|---|
+| Java (`mvn -B clean test`) | 219 tests in 42 classes | 219 | 0 | 0 | [`logs/post-fix/java-maven-summary.txt`](logs/post-fix/java-maven-summary.txt) |
+| JavaScript unit (`node --test`) | 140 tests in 14 files | 140 | 0 | 0 | [`logs/post-fix/javascript-node-tests.txt`](logs/post-fix/javascript-node-tests.txt) |
+| Browser: journey, site audit, auth-dashboard, menu, cart, checkout, orders | 63 + 129 + 100 + 131 + 138 + 123 + 87 = 771 | 771 | 0 | 0 | `logs/post-fix/browser-<suite>.log` |
+| Browser: coverage gaps (TC-06 extended with DEF-T2-01 regression checks) | 60 | 60 | 0 | 0 | [`logs/post-fix/browser-coverage-gaps.log`](logs/post-fix/browser-coverage-gaps.log) |
+| Browser: lifecycle | 14 | 14 | 0 | 0 | [`logs/post-fix/browser-lifecycle.log`](logs/post-fix/browser-lifecycle.log) |
+| **Browser total** | **845 checks** | **845** | **0** | 0 | [`logs/post-fix/browser-runner-summary.txt`](logs/post-fix/browser-runner-summary.txt) (runner exit 0) |
+
+**Regression check validity:** the same coverage-gaps suite, run against the original `cart.js`, failed 7 checks
+(53/60) ([`logs/post-fix/browser-coverage-gaps-against-unfixed-code.log`](logs/post-fix/browser-coverage-gaps-against-unfixed-code.log)).
+
+## Original execution (kept as recorded)
+
+Run on 2026-11-24, 17:46–17:51 UTC, application at `79b330b`. Logs are in [`logs/`](logs/).
 
 | Suite | Command | Tests / checks | Passed | Failed | Skipped | Log |
 |---|---|---|---|---|---|---|
@@ -23,9 +47,9 @@ are actual results from this execution, not copied from earlier reports.
 stays enabled after a typed update to the maximum. The quantity limit itself held in every case; see
 [`functional-test-results.md`](functional-test-results.md) (TC-06) and [`known-limitations.md`](known-limitations.md)
 (DEF-T2-01). Because of them the runner exits non-zero. The failure is shown as it occurred and has not been
-suppressed.
+suppressed. The defect was then fixed; see *Post-fix verification* above.
 
-**What the runs do not include**
+## What the runs do not include
 
 * GitHub Actions runs only the Java and Node suites (no browser in CI).
 * Browser checks run in Chromium only.

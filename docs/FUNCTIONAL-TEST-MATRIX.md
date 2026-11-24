@@ -4,7 +4,8 @@ Approved in T1. It covers baseline commit `88d3ca7` (branch `phase-3-frontend`, 
 **existing** coverage and evidence and the gaps; nothing below claims an outcome that has not been run.
 
 **Results (Phase T2, 2026-11-24):** see [`test-evidence/functional-test-results.md`](test-evidence/functional-test-results.md)
-(19 Pass, 1 Partially passed: TC-06 / DEF-T2-01). The evidence index is
+(final: 20 Pass. In the original execution TC-06 was Partially passed because of defect DEF-T2-01, which was then
+fixed and verified). The evidence index is
 [`test-evidence/README.md`](test-evidence/README.md). The coverage gaps listed at the end of this matrix for TC-03
 (genuine expiry), TC-06 (99 limit), TC-14 (five-order limit), TC-17 (browser restart) and TC-19 (real-backend menu)
 were closed in T2 by `coverage-gaps.e2e.mjs` and `lifecycle.e2e.mjs`.

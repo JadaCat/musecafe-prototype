@@ -4,6 +4,16 @@ The test cases are defined in [`../FUNCTIONAL-TEST-MATRIX.md`](../FUNCTIONAL-TES
 traceability). The results come from the automated runs of 2026-11-24 described in
 [`environment.md`](environment.md) and [`automated-test-results.md`](automated-test-results.md).
 
+**Two executions are recorded.**
+
+1. **Original execution** (17:46–17:51 UTC, application at `79b330b`). Logs are in [`logs/`](logs/). It found defect
+   DEF-T2-01 (TC-06: 19 Pass, 1 Partially passed).
+2. **Post-fix verification** (18:04–18:09 UTC, after the approved DEF-T2-01 correction in `pages/cart.js`). Logs are
+   in [`logs/post-fix/`](logs/post-fix/). Every suite was rerun in full.
+
+The sections below give the original result. TC-06 also records the post-fix verification and its final status.
+No other case changed between the two executions: every check that passed in the original run passed again.
+
 ## How to read this record
 
 **Status**
@@ -40,7 +50,7 @@ No manual execution has been carried out. Six cases have manual scripts ready
 | TC-03 | Authentication and expired sessions | Pass | J, N, B (genuine expiry added in T2) |
 | TC-04 | Menu browsing and filtering | Pass | J, N, B |
 | TC-05 | Adding products to the cart | Pass | J, N, B |
-| TC-06 | Updating item quantities | **Partially passed:** defect DEF-T2-01 | J, N, B |
+| TC-06 | Updating item quantities | **Pass after fix** (original execution: Partially passed, DEF-T2-01) | J, N, B |
 | TC-07 | Removing items and clearing the cart | Pass | J, N, B |
 | TC-08 | Checkout eligibility and validation | Pass | J, N, B |
 | TC-09 | Successful payment | Pass | J, N, B |
@@ -56,7 +66,8 @@ No manual execution has been carried out. Six cases have manual scripts ready
 | TC-19 | Unavailable menu items | Pass | J, N, B (real-backend menu path added in T2) |
 | TC-20 | Complete end-to-end customer journey | Pass (automated); manual walkthrough pending | J, B |
 
-**Totals: 19 Pass, 1 Partially passed, 0 Fail.**
+**Final totals (after the post-fix verification): 20 Pass, 0 Partially passed, 0 Fail.**
+Original execution: 19 Pass, 1 Partially passed (TC-06), 0 Fail.
 
 ---
 
@@ -209,16 +220,45 @@ No manual execution has been carried out. Six cases have manual scripts ready
     * reaching 99 **with the + button** disabled +.
   * **However, after typing 99 the + button stayed enabled** (FAIL at all three sizes). Pressing it sent no request, an
     "at most 99" explanation appeared, and the quantity stayed 99.
-* **Status:** **Partially passed.** The quantity limit is enforced everywhere, but the website does not disable +
-  after a typed update to 99. This is defect **DEF-T2-01** (see [`known-limitations.md`](known-limitations.md)).
-  It has been reported and not fixed.
-* **Evidence:**
-  * `browser-coverage-gaps.log`: "TC-06 …" checks, including the 3 FAIL lines "+ is disabled at 99 after typing 99
-    [DEF-T2-01]".
-  * `browser-cart.log`: "+ (keyboard) raises the quantity via PUT…", "invalid quantities are explained and never
+* **Status in the original execution:** **Partially passed.** The quantity limit was enforced everywhere, but the
+  website did not disable + after a typed update to 99: defect **DEF-T2-01** (see
+  [`known-limitations.md`](known-limitations.md)). It was reported, and its correction was then approved.
+* **Evidence (original execution):**
+  * `logs/browser-coverage-gaps.log`: "TC-06 …" checks, including the 3 FAIL lines "+ is disabled at 99 after typing
+    99 [DEF-T2-01]".
+  * `logs/browser-cart.log`: "+ (keyboard) raises the quantity via PUT…", "invalid quantities are explained and never
     sent", "one request at a time while an update runs".
   * Java `CartTest` (5/5), `CartServicePersistenceTest` (5/5); Node `cart-editor.test.mjs`.
-  * Screenshot `TC-06-cart-at-99-desktop.png`, which shows the enabled + at 99.
+  * Screenshot `TC-06-DEF-T2-01-before-fix-desktop.png`, which shows the enabled + at 99.
+
+### TC-06 post-fix verification (DEF-T2-01 corrected)
+
+* **Correction:** `src/main/resources/static/js/pages/cart.js` only (front end; the back end's 1–99 rule is
+  unchanged). It adds a page-level guard so that a quantity change, including its re-render, can't overlap another
+  one. `setBusy(false)` now restores only controls that `setBusy(true)` disabled. Root cause: see
+  [`known-limitations.md`](known-limitations.md#def-t2-01--the--button-stays-enabled-after-typing-the-maximum-quantity-99).
+* **Regression checks added** (`coverage-gaps.e2e.mjs`, at desktop, tablet and mobile):
+  1. typing 99 and pressing Enter disables + (one request);
+  2. clicking + at 99 submits no request and the quantity stays 99;
+  3. decreasing to 98 enables + again, and reaching 99 with + disables it again;
+  4. pressing Enter three times sends one update, and Enter on the already-confirmed value sends none;
+  5. after rapid typed and clicked changes every control matches the server (quantity, + disabled exactly at 99,
+     − and Remove enabled, nothing left read-only or busy);
+  6. + and − still work from the keyboard (Enter and Space);
+  7. after a typed change on an unavailable line, + stays disabled (the same mechanism affected this case);
+  8. typing 100 is never sent, and the server still refuses a 100th unit from the menu.
+* **The checks detect the defect:** run against the original `cart.js`, the suite failed 7 checks. These were "+ is
+  disabled at 99 after typing 99" (3 sizes), "after a typed change on an unavailable line + stays disabled" (3 sizes)
+  and the rapid-changes check (mobile).
+* **Actual result after the fix:** every check passed at all three sizes (coverage-gaps 60/60). The full rerun also
+  passed: Java 219/219, Node 140/140, all nine browser suites 845/845.
+* **Final status:** **Pass.** The historical partial result and its evidence above are kept.
+* **Evidence (post-fix):**
+  * `logs/post-fix/browser-coverage-gaps.log`: all "TC-06 …" checks PASS.
+  * `logs/post-fix/browser-coverage-gaps-against-unfixed-code.log`: the same checks against the original code, with
+    the 7 FAILs.
+  * `logs/post-fix/browser-runner-summary.txt`.
+  * Screenshot `TC-06-cart-at-99-after-fix-desktop.png`, which shows + disabled at 99.
 * **Execution:** Automated-J, N, B.
 
 ## TC-07 — Removing items and clearing the cart
