@@ -4,12 +4,14 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.musecafe.account.controller.AccountController;
 import com.musecafe.account.controller.AuthController;
 import com.musecafe.account.service.AccountService;
+import com.musecafe.menu.controller.MenuController;
 import com.musecafe.middleware.routing.RequestRouter;
 import com.musecafe.middleware.security.AuthenticationManager;
 import com.musecafe.middleware.security.AuthorizationManager;
 import com.musecafe.middleware.transaction.JdbcTransactionManager;
 import com.musecafe.web.ApiRequestMapper;
 import com.musecafe.web.ApiRoutes;
+import com.musecafe.web.MoneyJsonModule;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
@@ -33,6 +35,12 @@ public class WebApiConfiguration {
         return new RequestRouter(museCafeTransactionManager);
     }
 
+    /** Money as an exact two-decimal string in every JSON response (Spring Boot registers Module beans). */
+    @Bean
+    public MoneyJsonModule moneyJsonModule() {
+        return new MoneyJsonModule();
+    }
+
     @Bean
     public ApiRequestMapper apiRequestMapper(ObjectMapper objectMapper) {
         return new ApiRequestMapper(objectMapper);
@@ -52,13 +60,15 @@ public class WebApiConfiguration {
 
     @Bean
     public ApiRoutes apiRoutes(RequestRouter requestRouter, AccountController accountController,
-                               AuthController authController) {
+                               AuthController authController, MenuController menuController) {
         ApiRoutes routes = new ApiRoutes(requestRouter);
         // P1: Login phase of the customer journey.
         routes.register("POST", "/api/accounts", accountController, "register");
         routes.register("POST", "/api/auth/login", authController, "login");
         routes.register("POST", "/api/auth/logout", authController, "logout");
         routes.register("GET", "/api/me", authController, "me");
+        // P2: Menu phase (public).
+        routes.register("GET", "/api/menu", menuController, "listMenu");
         return routes;
     }
 }
