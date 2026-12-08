@@ -50,8 +50,9 @@ Customer-facing text only; no functional, JavaScript-logic or back-end changes (
 ### Recommended for the recording: the macOS launcher (no Terminal commands, no Maven)
 
 The manual CI job packages the jar it has just tested together with a double-click launcher
-([`tools/mac-demo/`](../tools/mac-demo/)) as the artifact **`musecafe-demo-mac`**, and a second job starts that launcher
-on a macOS runner (fresh and resume) before the run is reported as passed. On the Mac: download the artifact from the
+([`tools/mac-demo/`](../tools/mac-demo/)) as the artifact **`musecafe-demo-mac`**, after starting that launcher with the tested jar
+(fresh and resume, from a folder whose path contains spaces) on the CI runner. An optional second job
+(input `mac_check`) does the same on a macOS runner when GitHub has macOS capacity. On the Mac: download the artifact from the
 run page, open `MuseCafe-Demo.zip`, double-click `Start-MuseCafe-Demo.command`. It needs Java 21 only, keeps its
 demonstration database in `MuseCafe-Demo/demo-database/` (never `./data`), offers **Start fresh** or **Resume**, and
 opens `http://localhost:8080/` (or the next free port up to 8085). Close its Terminal window to stop. First-run macOS

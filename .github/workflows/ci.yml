@@ -5,6 +5,11 @@ on:
     branches: ["**"]
   pull_request:
   workflow_dispatch:
+    inputs:
+      mac_check:
+        description: "Also start the launcher on a macOS runner (optional; macOS runners can be unavailable)"
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -132,6 +137,20 @@ jobs:
           (cd dist && zip -q -r -X MuseCafe-Demo.zip MuseCafe-Demo)
           unzip -l dist/MuseCafe-Demo.zip
 
+      - name: Start the packaged launcher with the tested jar (fresh, then resume; folder path with spaces)
+        env:
+          MUSECAFE_LAUNCHER_TEST: "1"
+        run: |
+          T="$RUNNER_TEMP/Demo Test"
+          mkdir -p "$T" && (cd "$T" && unzip -q "$GITHUB_WORKSPACE/dist/MuseCafe-Demo.zip")
+          test -x "$T/MuseCafe-Demo/Start-MuseCafe-Demo.command"
+          MUSECAFE_LAUNCHER_MODE=fresh "$T/MuseCafe-Demo/Start-MuseCafe-Demo.command"
+          grep "Sample menu loaded" "$T/MuseCafe-Demo/muse-cafe-demo.log"
+          MUSECAFE_LAUNCHER_MODE=resume "$T/MuseCafe-Demo/Start-MuseCafe-Demo.command"
+          grep "Menu already has data" "$T/MuseCafe-Demo/muse-cafe-demo.log"
+          if [ -e "$T/MuseCafe-Demo/data" ] || [ -e data ]; then echo "::error::./data was created"; exit 1; fi
+          echo "OK: launcher started the tested jar on its own demonstration database, fresh and resume"
+
       - name: Upload the macOS demonstration package
         uses: actions/upload-artifact@v4
         with:
@@ -139,11 +158,11 @@ jobs:
           path: dist/MuseCafe-Demo.zip
           if-no-files-found: error
 
-  # Manual only: starts the packaged launcher on a macOS runner (bash 3.2, as on the presenter's Mac), fresh and resume,
+  # Manual and optional (input mac_check): starts the packaged launcher on a macOS runner (bash 3.2, as on the presenter's Mac), fresh and resume,
   # from a folder whose path contains spaces. Test mode: no dialogs, no browser; the application stops once it answers.
   mac-launcher-check:
     name: macOS launcher check (manual)
-    if: github.event_name == 'workflow_dispatch'
+    if: github.event_name == 'workflow_dispatch' && inputs.mac_check
     needs: demo-verification
     runs-on: macos-latest
     timeout-minutes: 10
