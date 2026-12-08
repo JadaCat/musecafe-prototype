@@ -120,3 +120,81 @@ jobs:
             target/browser-tests/*.log
             target/browser-tests/shots/
           if-no-files-found: warn
+
+      # Milestone 6 D4: the presenter's Mac runs this exact, tested jar with a double-click launcher
+      # (tools/mac-demo/). The inner zip keeps the launcher's executable bit, which artifact zips drop.
+      - name: Package the macOS demonstration launcher with the tested jar
+        run: |
+          mkdir -p dist/MuseCafe-Demo
+          cp target/musecafe-prototype-0.1.0-SNAPSHOT.jar dist/MuseCafe-Demo/musecafe-prototype.jar
+          cp tools/mac-demo/Start-MuseCafe-Demo.command tools/mac-demo/READ-ME-FIRST.txt dist/MuseCafe-Demo/
+          chmod +x dist/MuseCafe-Demo/Start-MuseCafe-Demo.command
+          (cd dist && zip -q -r -X MuseCafe-Demo.zip MuseCafe-Demo)
+          unzip -l dist/MuseCafe-Demo.zip
+
+      - name: Upload the macOS demonstration package
+        uses: actions/upload-artifact@v4
+        with:
+          name: musecafe-demo-mac
+          path: dist/MuseCafe-Demo.zip
+          if-no-files-found: error
+
+  # Manual only: starts the packaged launcher on a macOS runner (bash 3.2, as on the presenter's Mac), fresh and resume,
+  # from a folder whose path contains spaces. Test mode: no dialogs, no browser; the application stops once it answers.
+  mac-launcher-check:
+    name: macOS launcher check (manual)
+    if: github.event_name == 'workflow_dispatch'
+    needs: demo-verification
+    runs-on: macos-latest
+    timeout-minutes: 10
+    steps:
+      - name: Download the macOS demonstration package
+        uses: actions/download-artifact@v4
+        with:
+          name: musecafe-demo-mac
+          path: pkg
+
+      - name: Set up Java 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Unpack as Finder does and check the launcher is executable
+        run: |
+          mkdir -p "$RUNNER_TEMP/Demo Test"
+          ditto -x -k pkg/MuseCafe-Demo.zip "$RUNNER_TEMP/Demo Test"
+          ls -l "$RUNNER_TEMP/Demo Test/MuseCafe-Demo"
+          test -x "$RUNNER_TEMP/Demo Test/MuseCafe-Demo/Start-MuseCafe-Demo.command"
+          /bin/bash --version | head -1
+
+      - name: Fresh start (new demonstration database with the sample menu)
+        env:
+          MUSECAFE_LAUNCHER_TEST: "1"
+          MUSECAFE_LAUNCHER_MODE: fresh
+        run: |
+          "$RUNNER_TEMP/Demo Test/MuseCafe-Demo/Start-MuseCafe-Demo.command"
+          grep "Sample menu loaded" "$RUNNER_TEMP/Demo Test/MuseCafe-Demo/muse-cafe-demo.log"
+          ls "$RUNNER_TEMP/Demo Test/MuseCafe-Demo/demo-database"
+
+      - name: Resume (existing demonstration database kept)
+        env:
+          MUSECAFE_LAUNCHER_TEST: "1"
+          MUSECAFE_LAUNCHER_MODE: resume
+        run: |
+          "$RUNNER_TEMP/Demo Test/MuseCafe-Demo/Start-MuseCafe-Demo.command"
+          if grep -q "Sample menu loaded" "$RUNNER_TEMP/Demo Test/MuseCafe-Demo/muse-cafe-demo.log"; then
+            echo "::error::the sample menu was loaded again, so the existing demonstration database was not reused"; exit 1
+          fi
+          echo "OK: existing demonstration database reopened"
+
+      - name: Java discovery without JAVA_HOME (information only)
+        run: |
+          /usr/libexec/java_home -V 2>&1 || true
+          env -u JAVA_HOME MUSECAFE_LAUNCHER_TEST=1 MUSECAFE_LAUNCHER_MODE=resume \
+            "$RUNNER_TEMP/Demo Test/MuseCafe-Demo/Start-MuseCafe-Demo.command" || true
+
+      - name: Verify no development database was created
+        run: |
+          if [ -e "$RUNNER_TEMP/Demo Test/MuseCafe-Demo/data" ] || [ -e data ]; then echo "::error::./data was created"; exit 1; fi
+          echo "OK: ./data was not created"

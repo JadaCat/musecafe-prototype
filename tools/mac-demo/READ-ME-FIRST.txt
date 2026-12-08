@@ -1,0 +1,30 @@
+MUSE CAFÉ – DEMONSTRATION PACKAGE FOR macOS
+CEN 4021 Deliverable 5 – academic prototype
+
+What is in this folder
+  Start-MuseCafe-Demo.command   Double-click to start the prototype and open it in your browser.
+  musecafe-prototype.jar        The prototype, built and tested by GitHub Actions (all test suites passed
+                                in the same run that built it).
+  READ-ME-FIRST.txt             This file.
+
+The launcher creates, when it runs:
+  demo-database/                The demonstration database. It is separate from the development
+                                database and can be deleted at any time.
+  muse-cafe-demo.log            The application's log.
+
+How to start
+  1. Double-click Start-MuseCafe-Demo.command.
+  2. The first time only, macOS may say it cannot verify the file. Open System Settings >
+     Privacy & Security, scroll down, click "Open Anyway" next to Start-MuseCafe-Demo.command,
+     confirm with your password, then click Open.
+  3. If macOS asks whether Terminal may access the folder (for example Downloads), click Allow.
+  4. If an earlier demonstration database exists, choose "Start fresh" before recording.
+  5. Wait for the browser to open http://localhost:8080/ (about 10–20 seconds).
+
+How to stop
+  Close the Terminal window (choose Terminate) or press Control-C in it.
+
+If Java 21 is not installed, the launcher says so and opens the Eclipse Temurin 21 download page.
+Install the macOS .pkg, then double-click the launcher again.
+
+Payments in the prototype are simulated. No card details are collected and no money is charged.

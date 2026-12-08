@@ -47,6 +47,18 @@ Customer-facing text only; no functional, JavaScript-logic or back-end changes (
 
 ## 3. Environment and startup instructions
 
+### Recommended for the recording: the macOS launcher (no Terminal commands, no Maven)
+
+The manual CI job packages the jar it has just tested together with a double-click launcher
+([`tools/mac-demo/`](../tools/mac-demo/)) as the artifact **`musecafe-demo-mac`**, and a second job starts that launcher
+on a macOS runner (fresh and resume) before the run is reported as passed. On the Mac: download the artifact from the
+run page, open `MuseCafe-Demo.zip`, double-click `Start-MuseCafe-Demo.command`. It needs Java 21 only, keeps its
+demonstration database in `MuseCafe-Demo/demo-database/` (never `./data`), offers **Start fresh** or **Resume**, and
+opens `http://localhost:8080/` (or the next free port up to 8085). Close its Terminal window to stop. First-run macOS
+prompts and the details are in `READ-ME-FIRST.txt`.
+
+### From the project folder (developer procedure)
+
 The demonstration uses its **own throwaway database** under `target/demo/`. The development database (`./data`)
 is never opened. This is the throwaway-database procedure already in the [README](../README.md#run).
 
