@@ -5,7 +5,7 @@
 | System | Muse Café: Café and Creative Workspace Management System (customer website and back-end API) |
 | Repository and branch | `JadaCat/musecafe-prototype`, branch `phase-3-frontend` |
 | Baseline | Commit `850bc9f` (D1 approved): functional tests 20/20, browser 845/845, Java 219/219, JavaScript 140/140, GitHub Actions run #25 |
-| Verified build | Commit `65be9ee`, GitHub Actions **run #29** (manual demonstration verification): see [section 9](#9-demonstration-verification-results) |
+| Verified build | Commit `bfdc482`, GitHub Actions **run #33** (manual demonstration verification, after correction P-5); earlier run #29 at `65be9ee`: see [section 9](#9-demonstration-verification-results) |
 | Companion documents | [`DELIVERABLE-5-USER-JOURNEY.md`](DELIVERABLE-5-USER-JOURNEY.md) (5.1), [`DELIVERABLE-5-FUNCTIONAL-TESTING.md`](DELIVERABLE-5-FUNCTIONAL-TESTING.md) (5.3), [`API-REFERENCE.md`](API-REFERENCE.md) |
 
 ---
@@ -30,12 +30,12 @@ simulated payment (approved, declined, unknown outcome) · order confirmation wi
 
 **Not part of the prototype (say so if asked; do not demonstrate):** in-café order pickup, staff screens and staff
 order handling, creative-workspace booking, loyalty and inventory over HTTP, real card payments. The landing page
-states the pickup, workspace and payment limits in its own text (presentation corrections P-3 and P-4). Full list:
+states the pickup, workspace and payment limits in its own text (presentation corrections P-3 to P-5). Full list:
 [`DELIVERABLE-5-USER-JOURNEY.md` §9](DELIVERABLE-5-USER-JOURNEY.md#9-scope-limitations).
 
 ### Presentation corrections made for the demonstration (D2)
 
-Customer-facing text only; no functional, JavaScript-logic or back-end changes (commit `c68e92d`).
+Customer-facing text only; no functional, JavaScript-logic or back-end changes (commits `c68e92d` and `bfdc482`).
 
 | ID | Change | Files |
 |---|---|---|
@@ -43,6 +43,7 @@ Customer-facing text only; no functional, JavaScript-logic or back-end changes (
 | P-2 | Developer style-guide link removed from the footer; `/styleguide.html` itself is unchanged and still served | `static/js/layout.js` |
 | P-3 | Landing and sign-in pages say payments are simulated and no card is charged; "pay securely" / "with your card" removed | `static/index.html`, `static/login.html` |
 | P-4 | Workspace card: "Workspace booking isn't part of this online prototype." Collect step: "In-café pickup isn't part of this prototype." | `static/index.html` |
+| P-5 (D3) | Remaining pickup wording removed: menu introduction ("Collecting orders in the café isn't part of this prototype"), paid-order notice ("Collecting orders in the café and staff preparation aren't part of this prototype"), sign-in headline ("Order ahead, keep every receipt") and two page descriptions. Commit `bfdc482` | `static/menu.html`, `static/js/order-model.js`, `static/login.html`, `static/index.html` |
 
 ## 3. Environment and startup instructions
 
@@ -109,7 +110,7 @@ presenter time. Rehearse once with a timer.
 
 ## 6. Expected system responses
 
-All of these were observed in the automated run of this walkthrough (run #29, section 9).
+All of these were observed in the automated runs of this walkthrough (run #29; run #33 after correction P-5; section 9).
 
 | # | Action | Expected response |
 |---|---|---|
@@ -121,7 +122,7 @@ All of these were observed in the automated run of this walkthrough (run #29, se
 | 6 | **Add to cart** ×2 | Status message ends "Cappuccino was added to your cart. You now have 2 items." |
 | 7 | **+** on Cappuccino | Cappuccino quantity 2; summary "3 items", subtotal **$12.50** |
 | 8 | **Go to checkout** | Total $12.50; notice "Payments are simulated. No card details are needed and no real money is charged."; **Approved payment** preselected; no card-number field |
-| 9 | **Place order** | "Thank you, your order is confirmed"; order number and receipt number shown; status **Paid**; total $12.50 |
+| 9 | **Place order** | "Thank you, your order is confirmed"; notice "Your payment was received and your order is recorded. Collecting orders in the café and staff preparation aren't part of this prototype."; order number and receipt number shown; status **Paid**; total $12.50 |
 | 10 | **Orders** | The same order with total $12.50, status **Paid**, payment **Completed**, same receipt number |
 
 ## 7. Optional error-handling demonstrations
@@ -164,7 +165,28 @@ The new suite [`src/test/browser/demo.e2e.mjs`](../src/test/browser/demo.e2e.mjs
 `Demonstration verification (manual)` job runs only when started this way; pushes run only the existing Java and
 JavaScript job, unchanged.
 
-### Run #29 (final)
+### Run #33 (current, after correction P-5)
+
+[Run #33](https://github.com/JadaCat/musecafe-prototype/actions/runs/48148310556), commit `bfdc482`,
+2026-12-08 19:58–20:04 UTC, conclusion **success**. Push run #32 on the same commit also passed (Java and JavaScript).
+
+| Suite | Result |
+|---|---|
+| Java (`mvn -B clean test`) | **219/219** |
+| JavaScript unit (`node --test`) | **140/140** |
+| Browser, nine existing suites (journey 63, site-audit 129, auth-dashboard 100, menu 131, cart 138, checkout 123, orders 87, coverage-gaps 60, lifecycle 14) | **845/845**, unchanged |
+| Browser, `demo` suite: the 26 checks below plus 11 P-5 checks | **37/37** |
+| Development database | `OK: ./data was not created` (both jobs) |
+
+The 11 new P-5 checks: on each of the 8 customer pages visited (9 visits), no text or page description promises
+collection at the counter or "skip the queue"; the menu introduction states that collecting orders in the café isn't
+part of this prototype; the paid-order notice states that collection and staff preparation aren't part of this
+prototype. Example order from this run: `MC-ORD-20261208-56CAE056`, receipt `MC-20261208-DBA7E4AB`, $12.50.
+
+Artifacts (kept until 2027-03-08): `demo-screenshots` (the 12 screenshots listed below, regenerated with the corrected
+wording), `browser-test-results`, `surefire-reports`.
+
+### Run #29 (D2 verification, kept for the record)
 
 [Run #29](https://github.com/JadaCat/musecafe-prototype/actions/runs/48137270905), commit `65be9ee`,
 2026-12-08 19:02–19:10 UTC, conclusion **success**.
@@ -204,7 +226,7 @@ Demo-suite checks recorded in the run log, all **PASS**:
 counts, so the regression evidence for all 20 cases still holds. The Milestone 5 per-case results in
 [`test-evidence/`](test-evidence/) are kept unchanged as the historical record.
 
-### Artifacts of run #29 (retained by GitHub until 2027-03-08)
+### Artifacts of run #29 (retained by GitHub until 2027-03-08; superseded by run #33)
 
 | Artifact | Contents |
 |---|---|
@@ -212,10 +234,11 @@ counts, so the regression evidence for all 20 cases still holds. The Milestone 5
 | `browser-test-results` | Logs of all ten browser suites and every screenshot they took |
 | `surefire-reports` | Per-class Java test reports |
 
-**Visual inspection of these screenshots is pending.** They were produced by the run, but they could not be opened
-from the environment that wrote this document (GitHub artifact downloads are blocked there). The pass results above
-come from the checks in the log, not from looking at the images. Download them from the run page and review them
-before using them in the report or slides.
+**Visual review.** The run #29 screenshots were downloaded by the student and reviewed in Milestone 6 D3: branding and
+the new footer were consistent and every image was readable, but two pieces of pickup wording were still visible
+(menu introduction, confirmation notice; corrected as P-5) and `demo-12-optional-retry-paid` has a capture artifact
+(the sticky header is drawn about 37 px too low over the order number), so it is not used in the report. The run #33
+screenshots replace them; their review is recorded in the Deliverable 5 report.
 
 ### Earlier attempt (kept for the record)
 
