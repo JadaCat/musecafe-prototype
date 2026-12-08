@@ -63,6 +63,16 @@ $c"
     done
 }
 
+# Kept as a function so the here-document is not inside $( ), which the bash 3.2 shipped with macOS parses poorly.
+ask_mode() {
+    osascript - "$TITLE" 2>/dev/null <<'AS'
+on run argv
+    set r to display dialog "Start a fresh demonstration (empty database with the sample menu, use this before recording) or resume with the accounts and orders from last time?" with title (item 1 of argv) buttons {"Cancel", "Resume", "Start fresh"} default button "Start fresh" cancel button "Cancel" with icon note
+    return button returned of r
+end run
+AS
+}
+
 port_busy() { (exec 3<>"/dev/tcp/127.0.0.1/$1") 2>/dev/null; }
 
 is_muse_cafe() { curl -s --max-time 2 "http://localhost:$1/health" 2>/dev/null | grep -q '"musecafe-prototype"'; }
@@ -98,13 +108,7 @@ fi
 # Fresh start (empty demo database with the sample menu) or resume (keep accounts, carts and orders)?
 if [ -z "$MODE" ]; then
     if [ -d "$DB_DIR" ]; then
-        MODE="$(osascript - "$TITLE" 2>/dev/null <<'AS'
-on run argv
-    set r to display dialog "Start a fresh demonstration (empty database with the sample menu: use this before recording), or resume with the accounts and orders from last time?" with title (item 1 of argv) buttons {"Cancel", "Resume", "Start fresh"} default button "Start fresh" cancel button "Cancel" with icon note
-    return button returned of r
-end run
-AS
-)" || { echo "Cancelled."; exit 0; }
+        MODE="$(ask_mode)" || { echo "Cancelled."; exit 0; }
         case "$MODE" in "Resume") MODE=resume ;; *) MODE=fresh ;; esac
     else
         MODE=fresh
