@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Design system — Muse Café</title>
+    <meta name="robots" content="noindex">
+    <meta name="theme-color" content="#33241b">
+    <link rel="icon" href="/assets/logo.svg" type="image/svg+xml">
+    <link rel="stylesheet" href="/css/main.css">
+    <script type="module" src="/js/pages/styleguide.js"></script>
+</head>
+<body data-page="styleguide">
+    <div id="site-header"></div>
+
+    <main id="main" class="site-main" tabindex="-1">
+        <div class="container">
+            <header class="page-header">
+                <span class="page-header__eyebrow">Milestone 3 · F1</span>
+                <h1>Design system</h1>
+                <p class="page-header__lead">The palette, type and components every Muse Café screen is built from.
+                    Tokens live in <code>css/tokens.css</code>; components in <code>css/components.css</code> and <code>js/ui/components.js</code>.</p>
+            </header>
+
+            <section class="section" aria-labelledby="sg-palette-title">
+                <h2 id="sg-palette-title">Palette</h2>
+                <div id="sg-palette" class="stack"></div>
+            </section>
+
+            <section class="section" aria-labelledby="sg-type-title">
+                <h2 id="sg-type-title">Typography</h2>
+                <div class="specimen">
+                    <span class="specimen__label">Display · serif</span>
+                    <!-- Samples use the heading styles without being headings, so the page keeps one h1. -->
+                    <p class="as-h1 mb-0">Slow mornings, good coffee</p>
+                    <p class="as-h2">Heading two</p>
+                    <p class="as-h3">Heading three</p>
+                    <p class="as-h4 mb-0">Heading four</p>
+                </div>
+                <div class="specimen">
+                    <span class="specimen__label">Body · sans-serif</span>
+                    <p class="lead">Lead paragraph for page introductions, set in the muted text colour.</p>
+                    <p class="mb-0">Body text for descriptions and forms, with <a href="#sg-type-title">a link</a>, <strong>strong text</strong>
+                        and <code>inline code</code>. <span class="price">$4.50</span> is the price style.</p>
+                </div>
+            </section>
+
+            <section class="section" aria-labelledby="sg-buttons-title">
+                <h2 id="sg-buttons-title">Buttons</h2>
+                <div id="sg-buttons"></div>
+            </section>
+
+            <section class="section" aria-labelledby="sg-forms-title">
+                <h2 id="sg-forms-title">Form controls</h2>
+                <form class="card" style="max-width: 28rem">
+                    <div class="card__body">
+                        <div class="field">
+                            <label class="field__label" for="sg-email">E-mail</label>
+                            <input class="input" id="sg-email" type="email" placeholder="you@example.com" autocomplete="off">
+                            <span class="field__hint">We'll send receipts here.</span>
+                        </div>
+                        <div class="field">
+                            <label class="field__label" for="sg-password">Password</label>
+                            <input class="input" id="sg-password" type="password" aria-invalid="true" aria-describedby="sg-password-error" autocomplete="off">
+                            <span class="field__error" id="sg-password-error">Password is required.</span>
+                        </div>
+                        <div class="field">
+                            <label class="field__label" for="sg-card">Card (simulated)</label>
+                            <select class="select" id="sg-card">
+                                <option value="tok_visa">Visa ending 4242 — approved</option>
+                                <option value="tok_decline">Declined card</option>
+                                <option value="tok_error">Processor timeout</option>
+                            </select>
+                        </div>
+                        <div class="field">
+                            <label class="checkbox"><input type="checkbox" checked> Remember this device</label>
+                        </div>
+                        <div class="field">
+                            <span class="field__label" id="sg-qty-label">Quantity</span>
+                            <div class="quantity" role="group" aria-labelledby="sg-qty-label">
+                                <button class="icon-btn" type="button" aria-label="Decrease">−</button>
+                                <span class="quantity__value">2</span>
+                                <button class="icon-btn" type="button" aria-label="Increase">+</button>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="card__footer">
+                        <span class="text-muted">Subtotal <span class="price">$9.00</span></span>
+                        <button class="btn" type="button">Continue</button>
+                    </div>
+                </form>
+            </section>
+
+            <section class="section" aria-labelledby="sg-cards-title">
+                <h2 id="sg-cards-title">Cards</h2>
+                <div class="grid">
+                    <article class="card"><div class="card__body">
+                        <span class="tag">Coffee</span>
+                        <h3 class="card__title mt-5">Cappuccino</h3>
+                        <p class="card__meta mb-0">Double ristretto, silky milk.</p>
+                    </div><div class="card__footer"><span class="price">$4.50</span><button class="btn btn--sm" type="button">Add</button></div></article>
+                    <article class="card card--accent card--interactive"><div class="card__body">
+                        <h3 class="card__title">Accent card</h3>
+                        <p class="card__meta mb-0">Lifts on hover; for highlighted content.</p>
+                    </div></article>
+                </div>
+            </section>
+
+            <section class="section" aria-labelledby="sg-status-title">
+                <h2 id="sg-status-title">Order and payment status</h2>
+                <div id="sg-status"></div>
+            </section>
+
+            <section class="section" aria-labelledby="sg-notices-title">
+                <h2 id="sg-notices-title">Notifications</h2>
+                <div id="sg-notices"></div>
+            </section>
+
+            <section class="section" aria-labelledby="sg-loading-title">
+                <h2 id="sg-loading-title">Loading states</h2>
+                <div id="sg-loading" class="stack"></div>
+            </section>
+
+            <section class="section" aria-labelledby="sg-states-title">
+                <h2 id="sg-states-title">Empty and error states</h2>
+                <div id="sg-states"></div>
+            </section>
+
+            <section class="section" aria-labelledby="sg-format-title">
+                <h2 id="sg-format-title">Formatting</h2>
+                <div id="sg-format"></div>
+            </section>
+        </div>
+    </main>
+
+    <div id="site-footer"></div>
+</body>
+</html>

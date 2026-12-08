@@ -8,6 +8,7 @@ import com.musecafe.common.ValidationException;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
@@ -47,6 +48,59 @@ public abstract class Payment extends BaseEntity {
         this.description = description;
         this.status = PaymentStatus.PENDING;
         this.refunds = new ArrayList<>();
+    }
+
+    /**
+     * The stored state shared by every payment type, for persistence reconstruction only (IC1).
+     * {@code refunds} and {@code receipt} are the stored refunds (any order) and the issued receipt, if any.
+     */
+    public record StoredState(UUID id, UUID payableId, PayableType payableType, Money amount, String description,
+                              PaymentStatus status, String statusReason, LocalDateTime completedAt,
+                              List<Refund> refunds, Receipt receipt, LocalDateTime createdAt,
+                              LocalDateTime updatedAt) {
+    }
+
+    /**
+     * Persistence reconstruction only (IC1): rebuilds a stored payment with its identity, status, refunds, receipt and
+     * both timestamps; nothing is changed. The stored state must be one the lifecycle can produce.
+     *
+     * @throws ValidationException if it is not (for example a receipt or refunds without historical success, a
+     *                             completed status without {@code completedAt}, or refunds above the amount)
+     */
+    protected Payment(StoredState stored) {
+        super(Objects.requireNonNull(stored, "stored").id(), stored.createdAt(), stored.updatedAt());
+        this.payableId = Objects.requireNonNull(stored.payableId(), "payableId");
+        this.payableType = Objects.requireNonNull(stored.payableType(), "payableType");
+        Objects.requireNonNull(stored.amount(), "amount");
+        if (stored.amount().isZero()) {
+            throw new ValidationException("Payment amount must be greater than zero");
+        }
+        this.amount = stored.amount();
+        this.description = stored.description();
+        this.status = Objects.requireNonNull(stored.status(), "status");
+        this.statusReason = stored.statusReason();
+        this.completedAt = stored.completedAt();
+        this.refunds = new ArrayList<>(stored.refunds() == null ? List.of() : stored.refunds());
+        this.refunds.sort(Comparator.comparing(Refund::getCreatedAt).thenComparing(Refund::getId));
+        this.receipt = stored.receipt();
+
+        boolean successStatus = status == PaymentStatus.COMPLETED || status == PaymentStatus.PARTIALLY_REFUNDED
+                || status == PaymentStatus.REFUNDED;
+        if (successStatus != (completedAt != null)) {
+            throw new ValidationException("Stored payment " + getId() + ": status " + status
+                    + " is inconsistent with completedAt " + completedAt);
+        }
+        if (receipt != null && completedAt == null) {
+            throw new ValidationException("Stored payment " + getId() + " has a receipt but never succeeded");
+        }
+        if (!refunds.isEmpty() && completedAt == null) {
+            throw new ValidationException("Stored payment " + getId() + " has refunds but never succeeded");
+        }
+        Money committed = refunds.stream().filter(r -> r.getStatus() != RefundStatus.REJECTED)
+                .map(Refund::getAmount).reduce(Money.zero(), Money::add);
+        if (committed.isGreaterThan(amount)) {
+            throw new ValidationException("Stored payment " + getId() + " has refunds above its amount");
+        }
     }
 
     public abstract boolean requiresExternalAuthorization();

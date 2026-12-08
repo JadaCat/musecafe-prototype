@@ -1,0 +1,9 @@
+PASS  journey: 63/63 checks passed
+PASS  site-audit: 129/129 checks passed
+PASS  auth-dashboard: 100/100 checks passed
+PASS  menu: 131/131 checks passed
+PASS  cart: 138/138 checks passed
+PASS  checkout: 123/123 checks passed
+PASS  orders: 87/87 checks passed
+FAIL  coverage-gaps: 42/45 checks passed (see target/browser-tests/coverage-gaps.log)
+PASS  lifecycle: 14/14 checks passed

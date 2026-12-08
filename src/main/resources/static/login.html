@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Sign in — Muse Café</title>
+    <meta name="description" content="Sign in to Muse Café or create an account to order ahead.">
+    <meta name="theme-color" content="#33241b">
+    <meta name="referrer" content="same-origin">
+    <link rel="icon" href="/assets/logo.svg" type="image/svg+xml">
+    <link rel="stylesheet" href="/css/main.css">
+    <script type="module" src="/js/pages/login.js"></script>
+</head>
+<body data-page="login">
+    <div id="site-header"></div>
+
+    <main id="main" class="site-main" tabindex="-1">
+        <div class="container auth">
+            <aside class="auth__intro" aria-labelledby="auth-intro-title">
+                <span class="eyebrow">Your Muse Café account</span>
+                <p id="auth-intro-title" class="auth__intro-title">Order ahead, <em>keep every receipt</em>.</p>
+                <ul class="auth__perks">
+                    <li>Save your cart between visits</li>
+                    <li>Check out with a simulated payment (no card is charged)</li>
+                    <li>Keep every order and receipt in one place</li>
+                </ul>
+            </aside>
+
+            <section class="card auth__card" aria-labelledby="auth-title">
+                <div class="card__body">
+                    <h1 id="auth-title" class="auth__title">Welcome to Muse Café</h1>
+                    <div id="login-notice" class="auth__notice"></div>
+                    <noscript><p class="notice notice--warning">Signing in needs JavaScript. Please enable it and reload the page.</p></noscript>
+
+                    <div class="tabs" role="tablist" aria-label="Sign in or create an account">
+                        <button class="tabs__tab" type="button" role="tab" id="tab-login" aria-controls="panel-login" aria-selected="true">Sign in</button>
+                        <button class="tabs__tab" type="button" role="tab" id="tab-register" aria-controls="panel-register" aria-selected="false" tabindex="-1">Create account</button>
+                    </div>
+
+                    <div class="tabs__panel" role="tabpanel" id="panel-login" aria-labelledby="tab-login">
+                        <form id="login-form" class="auth__form" novalidate aria-describedby="login-intro">
+                            <p id="login-intro" class="text-muted">Sign in with the e-mail and password you registered with.</p>
+                            <div class="form-alert" data-form-alert tabindex="-1"></div>
+
+                            <div class="field">
+                                <label class="field__label" for="login-email">E-mail</label>
+                                <input class="input" id="login-email" name="email" type="email" inputmode="email" autocomplete="username"
+                                       autocapitalize="none" spellcheck="false" maxlength="320" required aria-describedby="login-email-error">
+                                <p class="field__error" id="login-email-error" hidden></p>
+                            </div>
+
+                            <div class="field">
+                                <label class="field__label" for="login-password">Password</label>
+                                <div class="input-group">
+                                    <input class="input" id="login-password" name="password" type="password" autocomplete="current-password"
+                                           maxlength="128" required aria-describedby="login-password-error">
+                                    <button class="input-group__toggle" type="button" data-password-toggle="login-password" aria-controls="login-password" aria-pressed="false">Show</button>
+                                </div>
+                                <p class="field__error" id="login-password-error" hidden></p>
+                            </div>
+
+                            <button class="btn btn--block auth__submit" type="submit">Sign in</button>
+                            <p class="auth__switch text-muted">New to Muse Café? <a href="#register" data-switch-tab="register">Create an account</a></p>
+                        </form>
+                    </div>
+
+                    <div class="tabs__panel" role="tabpanel" id="panel-register" aria-labelledby="tab-register" hidden>
+                        <form id="register-form" class="auth__form" novalidate aria-describedby="register-intro">
+                            <p id="register-intro" class="text-muted">It takes a minute. Fields marked optional can be left blank.</p>
+                            <div class="form-alert" data-form-alert tabindex="-1"></div>
+
+                            <div class="field-row">
+                                <div class="field">
+                                    <label class="field__label" for="register-first-name">First name</label>
+                                    <input class="input" id="register-first-name" name="firstName" type="text" autocomplete="given-name"
+                                           maxlength="255" required aria-describedby="register-first-name-error">
+                                    <p class="field__error" id="register-first-name-error" hidden></p>
+                                </div>
+                                <div class="field">
+                                    <label class="field__label" for="register-last-name">Last name</label>
+                                    <input class="input" id="register-last-name" name="lastName" type="text" autocomplete="family-name"
+                                           maxlength="255" required aria-describedby="register-last-name-error">
+                                    <p class="field__error" id="register-last-name-error" hidden></p>
+                                </div>
+                            </div>
+
+                            <div class="field">
+                                <label class="field__label" for="register-email">E-mail</label>
+                                <input class="input" id="register-email" name="email" type="email" inputmode="email" autocomplete="email"
+                                       autocapitalize="none" spellcheck="false" maxlength="320" required aria-describedby="register-email-error">
+                                <p class="field__error" id="register-email-error" hidden></p>
+                            </div>
+
+                            <div class="field">
+                                <label class="field__label" for="register-phone">Phone <span class="field__optional">(optional)</span></label>
+                                <input class="input" id="register-phone" name="phoneNumber" type="tel" inputmode="tel" autocomplete="tel"
+                                       maxlength="50" aria-describedby="register-phone-hint register-phone-error">
+                                <span class="field__hint" id="register-phone-hint">Only used if we need to reach you about an order.</span>
+                                <p class="field__error" id="register-phone-error" hidden></p>
+                            </div>
+
+                            <div class="field">
+                                <label class="field__label" for="register-password">Password</label>
+                                <div class="input-group">
+                                    <input class="input" id="register-password" name="password" type="password" autocomplete="new-password"
+                                           minlength="8" maxlength="128" required aria-describedby="register-password-hint register-password-error">
+                                    <button class="input-group__toggle" type="button" data-password-toggle="register-password" aria-controls="register-password" aria-pressed="false">Show</button>
+                                </div>
+                                <span class="field__hint" id="register-password-hint">At least 8 characters.</span>
+                                <p class="field__error" id="register-password-error" hidden></p>
+                            </div>
+
+                            <div class="field">
+                                <label class="field__label" for="register-confirm-password">Confirm password</label>
+                                <div class="input-group">
+                                    <input class="input" id="register-confirm-password" name="confirmPassword" type="password" autocomplete="new-password"
+                                           maxlength="128" required aria-describedby="register-confirm-password-error">
+                                    <button class="input-group__toggle" type="button" data-password-toggle="register-confirm-password" aria-controls="register-confirm-password" aria-pressed="false">Show</button>
+                                </div>
+                                <p class="field__error" id="register-confirm-password-error" hidden></p>
+                            </div>
+
+                            <button class="btn btn--accent btn--block auth__submit" type="submit">Create account</button>
+                            <p class="auth__switch text-muted">Already have an account? <a href="#login" data-switch-tab="login">Sign in</a></p>
+                        </form>
+                    </div>
+                </div>
+            </section>
+        </div>
+    </main>
+
+    <div id="site-footer"></div>
+</body>
+</html>

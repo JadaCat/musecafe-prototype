@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Muse Café — Café &amp; Creative Studio</title>
+    <meta name="description" content="Muse Café: specialty coffee, fresh bakes and a calm creative workspace. Order ahead online with a simulated payment (academic prototype).">
+    <meta name="theme-color" content="#33241b">
+    <link rel="icon" href="/assets/logo.svg" type="image/svg+xml">
+    <link rel="stylesheet" href="/css/main.css">
+    <script type="module" src="/js/pages/home.js"></script>
+</head>
+<body data-page="home">
+    <div id="site-header"></div>
+
+    <main id="main" class="site-main" tabindex="-1">
+        <section class="container hero" aria-labelledby="hero-title">
+            <div class="split">
+                <div>
+                    <span class="eyebrow">Specialty coffee · Creative workspace</span>
+                    <h1 id="hero-title" class="hero__title">Good coffee, <em>slow mornings</em>, and room to make things.</h1>
+                    <p class="hero__lead">Muse Café pairs carefully sourced espresso and fresh bakes with a calm studio space.
+                        Order ahead from the menu and check out online. In this prototype, payments are simulated and no card is charged.</p>
+                    <div class="cluster hero__actions">
+                        <a class="btn btn--accent" href="/menu.html">Order from the menu</a>
+                        <a class="btn btn--secondary" id="hero-account" href="/login.html">Sign in or create an account</a>
+                    </div>
+                </div>
+                <div class="hero__art" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="0.9" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M4 9h13v5a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5V9Z"/>
+                        <path d="M17 11h1.5a2.5 2.5 0 0 1 0 5H17"/>
+                        <path d="M8 3c0 1.5 1.5 1.5 1.5 3M12 3c0 1.5 1.5 1.5 1.5 3"/>
+                        <path d="M3 21h16"/>
+                    </svg>
+                    <div class="hero__note"><strong>Open today</strong>7:00 am – 6:00 pm</div>
+                </div>
+            </div>
+        </section>
+
+        <section class="section" aria-labelledby="features-title">
+            <div class="container">
+                <div class="page-header">
+                    <span class="page-header__eyebrow">Why people stay</span>
+                    <h2 id="features-title">A café that works as hard as you do</h2>
+                </div>
+                <div class="grid">
+                    <article class="card feature"><div class="card__body">
+                        <svg class="feature__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9h13v5a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5V9Z"/><path d="M17 11h1.5a2.5 2.5 0 0 1 0 5H17"/><path d="M8 3c0 1.5 1.5 1.5 1.5 3M12 3c0 1.5 1.5 1.5 1.5 3"/></svg>
+                        <h3 class="card__title">Specialty coffee</h3>
+                        <p class="card__meta mb-0">Seasonal single origins, pulled with care, alongside teas and bakes made each morning.</p>
+                    </div></article>
+                    <article class="card feature"><div class="card__body">
+                        <svg class="feature__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10h18"/><path d="M5 10v10M19 10v10"/><path d="M8 10V5h8v5"/></svg>
+                        <h3 class="card__title">Creative workspace</h3>
+                        <p class="card__meta mb-0">Quiet tables, good light and a studio corner for sketching, writing and focused work, in the café itself. Workspace booking isn't part of this online prototype.</p>
+                    </div></article>
+                    <article class="card feature"><div class="card__body">
+                        <svg class="feature__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 8h14l-1 12H6L5 8Z"/><path d="M9 8V6a3 3 0 0 1 6 0v2"/></svg>
+                        <h3 class="card__title">Order ahead</h3>
+                        <p class="card__meta mb-0">Build your order online and check out in a few steps, with a simulated payment in this prototype.</p>
+                    </div></article>
+                </div>
+            </div>
+        </section>
+
+        <section class="section" aria-labelledby="menu-preview-title">
+            <div class="container">
+                <div class="page-header">
+                    <span class="page-header__eyebrow">From the counter</span>
+                    <h2 id="menu-preview-title">On the menu today</h2>
+                    <p class="page-header__lead">A taste of what's available right now, straight from the live menu.</p>
+                </div>
+                <div id="menu-preview" aria-live="polite"></div>
+                <div id="menu-preview-action" class="mt-6"></div>
+            </div>
+        </section>
+
+        <section class="section" aria-labelledby="steps-title">
+            <div class="container">
+                <div class="page-header">
+                    <span class="page-header__eyebrow">How it works</span>
+                    <h2 id="steps-title">From craving to counter in four steps</h2>
+                </div>
+                <ol class="steps grid">
+                    <li><strong>Sign in</strong><span class="text-muted">Create an account in under a minute.</span></li>
+                    <li><strong>Choose</strong><span class="text-muted">Browse the menu and fill your cart.</span></li>
+                    <li><strong>Pay</strong><span class="text-muted">Check out with a simulated payment. No card details are needed.</span></li>
+                    <li><strong>Collect</strong><span class="text-muted">Your confirmation shows an order number. In-café pickup isn't part of this prototype.</span></li>
+                </ol>
+            </div>
+        </section>
+    </main>
+
+    <div id="site-footer"></div>
+</body>
+</html>

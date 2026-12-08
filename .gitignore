@@ -10,7 +10,7 @@ target/
 .settings/
 
 # H2 file-backed database (local dev data; never committed)
-data/
+/data/
 
 # OS
 .DS_Store

@@ -23,7 +23,7 @@ public class HealthController {
         Map<String, Object> body = new LinkedHashMap<>();
         body.put("status", "UP");
         body.put("application", "musecafe-prototype");
-        body.put("phase", "Phase 0 - project scaffold");
+        body.put("phase", "Milestone 2 - backend API for the customer journey");
         body.put("timestamp", LocalDateTime.now().toString());
         return body;
     }

@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Your order — Muse Café</title>
+    <meta name="theme-color" content="#33241b">
+    <meta name="referrer" content="same-origin">
+    <link rel="icon" href="/assets/logo.svg" type="image/svg+xml">
+    <link rel="stylesheet" href="/css/main.css">
+    <script type="module" src="/js/pages/order.js"></script>
+</head>
+<body data-page="order" data-auth="required">
+    <div id="site-header"></div>
+
+    <main id="main" class="site-main" tabindex="-1">
+        <div class="container">
+            <header class="page-header">
+                <span class="page-header__eyebrow" id="order-eyebrow">Your order</span>
+                <h1 id="order-title" tabindex="-1">Your order</h1>
+            </header>
+
+            <div id="order-status" class="order__status" aria-live="polite"></div>
+            <div id="order"></div>
+        </div>
+    </main>
+
+    <div id="site-footer"></div>
+</body>
+</html>

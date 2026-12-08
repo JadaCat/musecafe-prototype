@@ -1,0 +1,47 @@
+# mvn -B clean test (Java 21) — per-class Surefire summary (post-fix verification)
+Tests run: 3, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.346 s -- in com.musecafe.config.SampleMenuDataTest
+Tests run: 3, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.017 s -- in com.musecafe.middleware.routing.BaseControllerTest
+Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.168 s -- in com.musecafe.middleware.routing.RequestRouterTest
+Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.013 s -- in com.musecafe.middleware.payment.StubCardPaymentProcessorTest
+Tests run: 16, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.055 s -- in com.musecafe.middleware.transaction.JdbcTransactionManagerTest
+Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 2.179 s -- in com.musecafe.MuseCafeApplicationTests
+Tests run: 6, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.840 s -- in com.musecafe.web.AuthApiTest
+Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.198 s -- in com.musecafe.web.DashboardApiTest
+Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.009 s -- in com.musecafe.web.MoneyJsonModuleTest
+Tests run: 3, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.300 s -- in com.musecafe.web.ApiGatewayIntegrationTest
+Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.035 s -- in com.musecafe.web.MenuApiTest
+Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.231 s -- in com.musecafe.web.CartApiTest
+Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.268 s -- in com.musecafe.web.OrderApiTest
+Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.003 s -- in com.musecafe.web.ApiRoutesTest
+Tests run: 13, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 1.092 s -- in com.musecafe.web.StaticFrontendTest
+Tests run: 7, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.016 s -- in com.musecafe.web.ApiRequestMapperTest
+Tests run: 6, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.054 s -- in com.musecafe.account.model.UserAccountReconstructionTest
+Tests run: 11, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 1.197 s -- in com.musecafe.account.repository.jdbc.JdbcUserAccountRepositoryTest
+Tests run: 10, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 5.930 s -- in com.musecafe.account.service.AccountServicePersistenceTest
+Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.345 s -- in com.musecafe.account.service.AccountCredentialVerifierTest
+Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.006 s -- in com.musecafe.order.model.OrderTest
+Tests run: 5, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.563 s -- in com.musecafe.order.repository.jdbc.JdbcOrderRepositoryTest
+Tests run: 7, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.198 s -- in com.musecafe.order.service.OrderConcurrencyTest
+Tests run: 15, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.208 s -- in com.musecafe.order.service.OrderServicePersistenceTest
+Tests run: 3, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.009 s -- in com.musecafe.payment.model.PaymentReconstructionTest
+Tests run: 8, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.573 s -- in com.musecafe.payment.repository.jdbc.JdbcPaymentRepositoryTest
+Tests run: 5, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.049 s -- in com.musecafe.payment.service.PaymentConcurrencyTest
+Tests run: 7, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.064 s -- in com.musecafe.payment.service.PaymentServicePersistenceTest
+Tests run: 3, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.018 s -- in com.musecafe.payment.PaymentIntegrationTest
+Tests run: 3, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.002 s -- in com.musecafe.menu.model.MenuReconstructionTest
+Tests run: 7, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.537 s -- in com.musecafe.menu.repository.jdbc.JdbcMenuRepositoryTest
+Tests run: 5, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.021 s -- in com.musecafe.menu.service.MenuServicePersistenceTest
+Tests run: 5, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.003 s -- in com.musecafe.cart.model.CartTest
+Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.528 s -- in com.musecafe.cart.repository.jdbc.JdbcCartRepositoryTest
+Tests run: 5, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.036 s -- in com.musecafe.cart.service.CartServicePersistenceTest
+Tests run: 3, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.078 s -- in com.musecafe.cart.service.CartConcurrencyTest
+Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.576 s -- in com.musecafe.CartPersistenceAcrossRestartTest
+Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.546 s -- in com.musecafe.PersistenceAcrossRestartTest
+Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.609 s -- in com.musecafe.e2e.JourneyAcrossRestartEndToEndTest
+Tests run: 9, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.955 s -- in com.musecafe.e2e.CustomerJourneyEndToEndTest
+Tests run: 6, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.099 s -- in com.musecafe.dashboard.DashboardServiceTest
+Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.274 s -- in com.musecafe.OrderPersistenceAcrossRestartTest
+Tests run: 219, Failures: 0, Errors: 0, Skipped: 0
+BUILD SUCCESS
+Total time:  23.883 s
+Finished at: 2026-11-24T18:04:39Z

@@ -2,6 +2,8 @@ package com.musecafe.menu.model;
 
 import com.musecafe.common.BaseEntity;
 import com.musecafe.common.ValidationException;
+import java.time.LocalDateTime;
+import java.util.UUID;
 
 /**
  * Groups menu items for display (UML D3). Aggregation with {@code MenuItem} is implemented by
@@ -19,6 +21,19 @@ public class MenuCategory extends BaseEntity {
         this.description = description;
         this.displayOrder = displayOrder;
         this.active = true;
+    }
+
+    /**
+     * Persistence reconstruction only (IC1): rebuilds a stored category with its stored identity, state and both
+     * timestamps. No timestamp is changed; the name is validated as for a new category.
+     */
+    public MenuCategory(UUID id, String name, String description, int displayOrder, boolean active,
+                        LocalDateTime createdAt, LocalDateTime updatedAt) {
+        super(id, createdAt, updatedAt);
+        this.name = requireName(name);
+        this.description = description;
+        this.displayOrder = displayOrder;
+        this.active = active;
     }
 
     public void rename(String newName) {

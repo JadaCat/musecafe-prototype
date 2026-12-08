@@ -14,9 +14,16 @@ import java.util.concurrent.ConcurrentHashMap;
  * the same key with the same details returns the stored response; the same key with different details
  * returns a rejected "idempotency key conflict" response. State is in memory and lost on restart.
  * <p>
- * Simulation rule: an authorization is approved when a non-blank card token and a positive amount are
- * supplied, and declined otherwise; a refund is approved when a processor reference and a positive
- * amount are supplied.
+ * Deterministic simulation (Milestone 2 P4), see {@link CardTokens}:
+ * <ul>
+ *   <li>{@code tok_error}: throws {@link ProcessorUnavailableException} (no answer, outcome unknown); nothing is
+ *       stored, so a retry with the same key fails the same way.</li>
+ *   <li>{@code tok_decline}: declined.</li>
+ *   <li>A value that looks like a card number: declined without being stored (the service rejects such values before
+ *       calling the processor; this is a second line of defence).</li>
+ *   <li>Any other non-blank token with a positive amount: approved. Otherwise declined.</li>
+ * </ul>
+ * A refund is approved when a processor reference and a positive amount are supplied.
  */
 public class StubCardPaymentProcessor implements PaymentProcessor {
 
@@ -31,6 +38,12 @@ public class StubCardPaymentProcessor implements PaymentProcessor {
     @Override
     public synchronized ProcessorResponse authorize(ProcessorRequest request) {
         Objects.requireNonNull(request, "request");
+        if (CardTokens.looksLikeCardNumber(request.getCardToken())) {
+            return new ProcessorResponse(false, null, "Declined (simulated): card numbers are not accepted");
+        }
+        if (CardTokens.ERROR.equals(request.getCardToken())) {
+            throw new ProcessorUnavailableException("Simulated processor error: no answer, outcome unknown");
+        }
         String fingerprint = "AUTH|" + normalise(request.getAmount()) + "|" + request.getCardToken()
                 + "|" + request.getDescription();
         Optional<ProcessorResponse> replay = replayOrReject(request.getRequestId(), fingerprint);
@@ -38,7 +51,7 @@ public class StubCardPaymentProcessor implements PaymentProcessor {
             return replay.get();
         }
         boolean approved = request.getCardToken() != null && !request.getCardToken().isBlank()
-                && request.getAmount().signum() > 0;
+                && !CardTokens.DECLINE.equals(request.getCardToken()) && request.getAmount().signum() > 0;
         ProcessorResponse response = approved
                 ? new ProcessorResponse(true, "STUB-AUTH-" + UUID.randomUUID(), "Approved (simulated)")
                 : new ProcessorResponse(false, null, "Declined (simulated)");

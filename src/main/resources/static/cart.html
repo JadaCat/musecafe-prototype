@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Your cart — Muse Café</title>
+    <meta name="theme-color" content="#33241b">
+    <meta name="referrer" content="same-origin">
+    <link rel="icon" href="/assets/logo.svg" type="image/svg+xml">
+    <link rel="stylesheet" href="/css/main.css">
+    <script type="module" src="/js/pages/cart.js"></script>
+</head>
+<body data-page="cart" data-auth="required">
+    <div id="site-header"></div>
+
+    <main id="main" class="site-main" tabindex="-1">
+        <div class="container">
+            <header class="page-header">
+                <span class="page-header__eyebrow">Your order</span>
+                <h1 id="cart-title" tabindex="-1">Your cart</h1>
+                <p class="page-header__lead">Check your items and quantities, then continue to checkout.</p>
+            </header>
+
+            <div id="cart-status" class="cart__status" aria-live="polite"></div>
+            <div id="cart"></div>
+        </div>
+    </main>
+
+    <dialog id="clear-dialog" class="dialog" aria-labelledby="clear-dialog-title" aria-describedby="clear-dialog-message">
+        <form method="dialog" class="dialog__body">
+            <h2 id="clear-dialog-title" class="dialog__title">Clear your cart?</h2>
+            <p id="clear-dialog-message" class="text-muted">This removes every item from your cart. You can't undo this.</p>
+            <div class="dialog__actions">
+                <button class="btn btn--secondary" type="submit" value="cancel" autofocus>Keep my cart</button>
+                <button class="btn btn--accent" type="submit" value="clear">Clear cart</button>
+            </div>
+        </form>
+    </dialog>
+
+    <div id="site-footer"></div>
+</body>
+</html>

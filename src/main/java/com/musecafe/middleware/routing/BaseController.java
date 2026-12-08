@@ -5,6 +5,7 @@ import com.musecafe.common.Role;
 import com.musecafe.common.ValidationException;
 import com.musecafe.middleware.security.AccessDeniedException;
 import com.musecafe.middleware.security.AuthenticationManager;
+import com.musecafe.middleware.security.AuthenticationRequiredException;
 import com.musecafe.middleware.security.AuthorizationManager;
 import com.musecafe.middleware.security.Session;
 import java.util.Objects;
@@ -22,10 +23,13 @@ public abstract class BaseController {
 
     public abstract Response handle(Request request, String action);
 
-    /** @throws AccessDeniedException if the request carries no valid session */
+    /**
+     * @throws AuthenticationRequiredException (an {@link AccessDeniedException}) if the request carries no valid
+     *                                         session; reported as 401 by {@link #handleException}
+     */
     protected Session requireSession(Request request) {
         return authenticationManager.authenticate(request.getSessionToken())
-                .orElseThrow(() -> new AccessDeniedException("Authentication required"));
+                .orElseThrow(() -> new AuthenticationRequiredException("Authentication required"));
     }
 
     /** @throws AccessDeniedException if the session holds none of the roles */
@@ -38,7 +42,10 @@ public abstract class BaseController {
         if (exception instanceof ValidationException) {
             return Response.error(400, exception.getMessage());
         }
-        if (exception instanceof AccessDeniedException) {
+        if (exception instanceof AuthenticationRequiredException) {      // not signed in
+            return Response.error(401, exception.getMessage());
+        }
+        if (exception instanceof AccessDeniedException) {                // signed in, not allowed
             return Response.error(403, exception.getMessage());
         }
         if (exception instanceof NotFoundException) {

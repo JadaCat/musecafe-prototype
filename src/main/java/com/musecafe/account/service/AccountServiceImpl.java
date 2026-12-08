@@ -242,14 +242,18 @@ public class AccountServiceImpl implements AccountService {
         }
     }
 
-    /** Runs the work as one transaction owned (or joined) by this service: commit on success, rollback and rethrow otherwise. */
+    /**
+     * Runs the work as one transaction owned (or joined) by this service: commit on success, rollback and rethrow
+     * otherwise. Errors are rolled back too: otherwise the transaction would stay bound to the thread and the next
+     * call on it would join the stale transaction instead of committing on its own.
+     */
     private <T> T inTransaction(Supplier<T> work) {
         Transaction transaction = transactionManager.begin();
         try {
             T result = work.get();
             transactionManager.commit(transaction);
             return result;
-        } catch (RuntimeException e) {
+        } catch (RuntimeException | Error e) {
             try {
                 transactionManager.rollback(transaction);
             } catch (RuntimeException rollbackFailure) {

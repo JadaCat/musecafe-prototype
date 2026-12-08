@@ -19,6 +19,13 @@ public class CounterPayment extends Payment {
         super(payableId, payableType, amount, description);
     }
 
+    /** Persistence reconstruction only (IC1): a stored counter payment with its confirmation details. */
+    public CounterPayment(StoredState stored, UUID confirmedByAccountId, LocalDateTime confirmedAt) {
+        super(stored);
+        this.confirmedByAccountId = confirmedByAccountId;
+        this.confirmedAt = confirmedAt;
+    }
+
     /** PENDING → COMPLETED. Throws {@link IllegalStateException} if the payment is no longer pending. */
     public void confirm(UUID confirmedByAccountId) {
         Objects.requireNonNull(confirmedByAccountId, "confirmedByAccountId");

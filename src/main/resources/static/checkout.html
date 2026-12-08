@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Checkout — Muse Café</title>
+    <meta name="theme-color" content="#33241b">
+    <meta name="referrer" content="same-origin">
+    <link rel="icon" href="/assets/logo.svg" type="image/svg+xml">
+    <link rel="stylesheet" href="/css/main.css">
+    <script type="module" src="/js/pages/checkout.js"></script>
+</head>
+<body data-page="checkout" data-auth="required">
+    <div id="site-header"></div>
+
+    <main id="main" class="site-main" tabindex="-1">
+        <div class="container">
+            <header class="page-header">
+                <span class="page-header__eyebrow">Almost there</span>
+                <h1 id="checkout-title" tabindex="-1">Checkout</h1>
+                <p class="page-header__lead">Review your order, choose a demonstration payment and place your order.</p>
+            </header>
+
+            <div id="checkout-status" class="checkout__status" aria-live="polite"></div>
+            <div id="checkout"></div>
+        </div>
+    </main>
+
+    <div id="site-footer"></div>
+</body>
+</html>

@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Order history — Muse Café</title>
+    <meta name="theme-color" content="#33241b">
+    <meta name="referrer" content="same-origin">
+    <link rel="icon" href="/assets/logo.svg" type="image/svg+xml">
+    <link rel="stylesheet" href="/css/main.css">
+    <script type="module" src="/js/pages/orders.js"></script>
+</head>
+<body data-page="orders" data-auth="required">
+    <div id="site-header"></div>
+
+    <main id="main" class="site-main" tabindex="-1">
+        <div class="container">
+            <header class="page-header">
+                <span class="page-header__eyebrow">Your orders</span>
+                <h1 id="orders-title" tabindex="-1">Order history</h1>
+                <p class="page-header__lead">Every order you've placed, newest first. Open an order for its items, receipt and payment options.</p>
+            </header>
+
+            <div id="orders-status" class="visually-hidden" aria-live="polite"></div>
+            <div id="orders"></div>
+        </div>
+    </main>
+
+    <div id="site-footer"></div>
+</body>
+</html>

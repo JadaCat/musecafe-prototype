@@ -3,6 +3,7 @@ package com.musecafe.menu.model;
 import com.musecafe.common.BaseEntity;
 import com.musecafe.common.Money;
 import com.musecafe.common.ValidationException;
+import java.time.LocalDateTime;
 import java.util.Objects;
 import java.util.UUID;
 
@@ -26,6 +27,27 @@ public class MenuItem extends BaseEntity {
         this.price = requirePrice(price);
         this.available = true;
         this.active = true;
+    }
+
+    /**
+     * Persistence reconstruction only (IC1): rebuilds a stored item with its stored identity, price, availability,
+     * active flag and both timestamps. No timestamp is changed. The same rules as for a new item apply: a name, a
+     * price above zero, and a retired item is never available.
+     *
+     * @throws ValidationException if the stored state breaks those rules
+     */
+    public MenuItem(UUID id, UUID categoryId, String name, String description, Money price, boolean available,
+                    boolean active, LocalDateTime createdAt, LocalDateTime updatedAt) {
+        super(id, createdAt, updatedAt);
+        this.categoryId = Objects.requireNonNull(categoryId, "categoryId");
+        this.name = requireName(name);
+        this.description = description;
+        this.price = requirePrice(price);
+        if (available && !active) {
+            throw new ValidationException("A retired menu item cannot be available");
+        }
+        this.available = available;
+        this.active = active;
     }
 
     public void changePrice(Money newPrice) {

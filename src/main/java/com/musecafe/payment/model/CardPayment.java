@@ -18,6 +18,13 @@ public class CardPayment extends Payment {
         super(payableId, payableType, amount, description);
     }
 
+    /** Persistence reconstruction only (IC1): a stored card payment with its processor reference and message. */
+    public CardPayment(StoredState stored, String processorReference, String processorMessage) {
+        super(stored);
+        this.processorReference = processorReference;
+        this.processorMessage = processorMessage;
+    }
+
     /**
      * Applies an authorization outcome to a PENDING payment. An approval needs the processor reference (required later
      * for refunds). Throws {@link IllegalStateException} if the payment is no longer pending.
