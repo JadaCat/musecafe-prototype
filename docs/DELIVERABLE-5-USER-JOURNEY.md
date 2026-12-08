@@ -101,8 +101,11 @@ Four properties hold across the whole journey:
 ## 4. Detailed journey map
 
 Each phase below gives the user objective, user actions, user-interface interactions, system responses, supporting
-screens and functional components, implementation status, and related test cases. "No FC ID" means the repository
-assigns no functional-component ID to the feature; none has been invented.
+screens and functional components, implementation status, and related test cases. Functional-component IDs are
+those of the Deliverable 4 component design (FC-01 to FC-10). **Correction (Milestone 6 D3):** the first version of
+this document marked the cart, checkout, order and dashboard features "No FC ID" because Deliverable 4 was not in
+the repository. Deliverable 4 defines FC-03 Order Management as covering the cart, quantity changes, item removal,
+total calculation and order submission, so these features are now traced to FC-03.
 
 ### Phase 1 — Landing page
 
@@ -142,7 +145,7 @@ assigns no functional-component ID to the feature; none has been invented.
 | System responses | `GET /api/dashboard` returns the account, the cart summary and the **five most recent** orders |
 | Decision points / errors | *Staff account?* → an explanation, with no customer data and no retry. Load failure → *Try again*. No orders → empty state |
 | Screens | `dashboard.html` (`js/pages/dashboard.js`, `dashboard-model.js`) |
-| Functional components | Dashboard (no FC ID); FC-01 for the account identity |
+| Functional components | FC-01 User & Account Management (account identity) and FC-03 Order Management (cart summary, recent orders), combined in one request by the dashboard service |
 | Status | **Implemented** |
 | Test cases | TC-14, TC-16, TC-20 |
 
@@ -156,7 +159,7 @@ assigns no functional-component ID to the feature; none has been invented.
 | System responses | `GET /api/menu` lists orderable items in category order. Filtering happens without a reload, updates the URL (`?category=…`) and announces the result. `POST /api/cart/items` adds the item; the notice appears only after the server confirms |
 | Decision points / errors | *Signed in?* No → sign-in, then back to the item, with nothing added. *Item still available?* No (made unavailable after the page loaded) → the server answers 409, the card is marked *Unavailable* and nothing is added. Unknown category in the URL → empty-category state. Load failure → *Try again* |
 | Screens | `menu.html` (`js/pages/menu.js`, `menu-model.js`) |
-| Functional components | FC-02 Menu Management; Cart (no FC ID) |
+| Functional components | FC-02 Menu Management; FC-03 Order Management (add to cart) |
 | Status | **Implemented** |
 | Test cases | TC-04, TC-05, TC-19, TC-20 |
 
@@ -170,7 +173,7 @@ assigns no functional-component ID to the feature; none has been invented.
 | System responses | `PUT /api/cart/items/{menuItemId}`, `DELETE /api/cart/items/{menuItemId}` and `DELETE /api/cart`. The server recalculates totals at current prices. One change is in flight at a time; quantities are limited to 1–99 (typing 0 removes the line) |
 | Decision points / errors | *Cart eligible for checkout?* An empty cart, or a line that is no longer available, disables *Go to checkout* and gives the reason; unavailable lines are flagged and left out of the subtotal. Invalid input (100, −1, text) is refused without a request. The 100th unit is blocked (+ is disabled at 99; DEF-T2-01 fixed). Cancelling *Clear cart* sends nothing. A failed update keeps the previous value |
 | Screens | `cart.html` (`js/pages/cart.js`, `cart-model.js`, `cart-editor.js`, `cart-actions.js`) |
-| Functional components | Cart (no FC ID); FC-02 for item availability |
+| Functional components | FC-03 Order Management (cart, quantities, removal, totals); FC-02 for item availability |
 | Status | **Implemented** |
 | Test cases | TC-05, TC-06, TC-07, TC-08, TC-19 |
 
@@ -184,7 +187,7 @@ assigns no functional-component ID to the feature; none has been invented.
 | System responses | Shows the server's cart summary. *Place order* is available only for an eligible cart |
 | Decision points / errors | Empty cart → "Your cart is empty now". An item becomes unavailable before the final check → the server refuses checkout (409), the reason is explained and **no order is created**. *Unfinished checkout?* If an earlier attempt lost its response, the page offers *Finish my checkout*, which repeats the request with the same `Idempotency-Key` and shows the same order. A session that expires at *Place order* is handled the same way, after signing in |
 | Screens | `checkout.html` (`js/pages/checkout.js`, `checkout.js`, `checkout-attempt.js`) |
-| Functional components | Checkout / Order (no FC ID) |
+| Functional components | FC-03 Order Management (order submission); FC-04 Payment Management (payment request) |
 | Status | **Implemented** |
 | Test cases | TC-08, TC-13, TC-19, TC-20 |
 
@@ -212,7 +215,7 @@ assigns no functional-component ID to the feature; none has been invented.
 | System responses | `GET /api/orders/{orderId}` returns the order, reconciled with its payments. `POST /api/orders/{orderId}/payment` retries a declined payment on the **same** order |
 | Decision points / errors | Declined → retry form; a lost retry response is reconciled by reloading the order. Pending → explanation and a read-only status check ("Checking only reads the order. It never starts another payment."). Another customer's order or a malformed link → "Order not found", with nothing disclosed |
 | Screens | `order.html?id=…` (`js/pages/order.js`, `order-model.js`) |
-| Functional components | Order (no FC ID); FC-04 Payment for the receipt and retry |
+| Functional components | FC-03 Order Management (order record); FC-04 Payment Management for the receipt and retry |
 | Status | **Implemented** |
 | Test cases | TC-10, TC-11, TC-12, TC-15 |
 
@@ -226,7 +229,7 @@ assigns no functional-component ID to the feature; none has been invented.
 | System responses | `GET /api/orders` returns all of the customer's orders. The values equal those on the confirmation and the dashboard. The data persists across sign-out and an application restart |
 | Decision points / errors | No orders → empty state. Load failure → *Try again*. Another customer's orders are never listed |
 | Screens | `orders.html` (`js/pages/orders.js`, `orders-model.js`) |
-| Functional components | Order (no FC ID) |
+| Functional components | FC-03 Order Management (order history) |
 | Status | **Implemented** |
 | Test cases | TC-14, TC-15, TC-17, TC-20 |
 
@@ -350,14 +353,18 @@ Shared front-end modules:
 
 ### 6.3 Functional components
 
-| ID | Name (as in the code) | Role in the customer journey | Exposed through the website / API |
+| ID | Name (Deliverable 4) | Role in the customer journey | Exposed through the website / API |
 |---|---|---|---|
 | FC-01 | User & Account Management | Registration, sign-in, sessions, roles, identity | **Yes** |
 | FC-02 | Menu Management | Public menu, categories, availability | **Yes, the public menu only.** Menu administration is back-end only |
-| FC-04 | Payment | Simulated card payment, retry, receipt | **Yes, the customer payment flow.** Staff payment operations (e.g. pending-payment resolution) are back-end only |
+| FC-03 | Order Management | Cart, quantities, totals, checkout and order submission, confirmation, order history; with FC-01, the customer dashboard (phases 3–9) | **Yes** (corrected in D3; previously listed without an FC ID) |
+| FC-04 | Payment Management | Simulated card payment, retry, receipt | **Yes, the customer payment flow.** Staff payment operations (e.g. pending-payment resolution) are back-end only |
 | FC-05 | Inventory Management | None (staff function) | **No** (back-end module, no route) |
-| FC-08 | Loyalty | None (not part of the implemented journey) | **No** (back-end module, no route) |
-| — | Cart, Checkout / Order, Dashboard | Phases 3–9 | **Yes.** No FC ID is assigned in the repository, so these are traced by feature and endpoint |
+| FC-06 | Workspace Reservation | None (described on the landing page only) | **No** (no code in the repository; out of prototype scope) |
+| FC-07 | Event Management | None | **No** (no code in the repository; out of prototype scope) |
+| FC-08 | Loyalty Management | None (not part of the implemented journey) | **No** (back-end module, no route) |
+| FC-09 | Employee Management | None (staff roles exist in FC-01 and are restricted, TC-16) | **No** (no code in the repository; out of prototype scope) |
+| FC-10 | Reporting & Analytics | None (a revenue summary exists only as a back-end FC-04 service operation) | **No** (no reporting module or route; out of prototype scope) |
 
 ## 7. Alternative paths and error handling
 
@@ -388,13 +395,13 @@ Shared front-end modules:
 |---|---|---|---|---|
 | 1 Landing page | `index.html` | `GET /api/menu` | FC-02 | TC-04, TC-18, TC-20 |
 | 2 Registration / login | `login.html` | `POST /api/accounts`, `POST /api/auth/login`, `POST /api/auth/logout`, `GET /api/me` | FC-01 | TC-01, TC-02, TC-03, TC-17, TC-20 |
-| 3 Dashboard | `dashboard.html` | `GET /api/dashboard` | Dashboard (no FC ID); FC-01 | TC-14, TC-16, TC-20 |
-| 4 Menu | `menu.html` | `GET /api/menu`, `POST /api/cart/items` | FC-02; Cart (no FC ID) | TC-04, TC-05, TC-19, TC-20 |
-| 5 Cart | `cart.html` | `GET /api/cart`, `PUT` / `DELETE /api/cart/items/{menuItemId}`, `DELETE /api/cart` | Cart (no FC ID); FC-02 | TC-05, TC-06, TC-07, TC-08, TC-19 |
-| 6 Checkout | `checkout.html` | `GET /api/cart`, `POST /api/checkout` | Checkout / Order (no FC ID) | TC-08, TC-13, TC-19, TC-20 |
+| 3 Dashboard | `dashboard.html` | `GET /api/dashboard` | FC-01, FC-03 | TC-14, TC-16, TC-20 |
+| 4 Menu | `menu.html` | `GET /api/menu`, `POST /api/cart/items` | FC-02, FC-03 | TC-04, TC-05, TC-19, TC-20 |
+| 5 Cart | `cart.html` | `GET /api/cart`, `PUT` / `DELETE /api/cart/items/{menuItemId}`, `DELETE /api/cart` | FC-03, FC-02 | TC-05, TC-06, TC-07, TC-08, TC-19 |
+| 6 Checkout | `checkout.html` | `GET /api/cart`, `POST /api/checkout` | FC-03, FC-04 | TC-08, TC-13, TC-19, TC-20 |
 | 7 Payment | `checkout.html` | `POST /api/checkout` | FC-04 | TC-09, TC-11, TC-12, TC-13 |
-| 8 Order confirmation | `order.html` | `GET /api/orders/{orderId}`, `POST /api/orders/{orderId}/payment` | Order (no FC ID); FC-04 | TC-10, TC-11, TC-12, TC-15 |
-| 9 Order history | `orders.html` | `GET /api/orders` | Order (no FC ID) | TC-14, TC-15, TC-17, TC-20 |
+| 8 Order confirmation | `order.html` | `GET /api/orders/{orderId}`, `POST /api/orders/{orderId}/payment` | FC-03, FC-04 | TC-10, TC-11, TC-12, TC-15 |
+| 9 Order history | `orders.html` | `GET /api/orders` | FC-03 | TC-14, TC-15, TC-17, TC-20 |
 
 ### 8.2 Test cases
 

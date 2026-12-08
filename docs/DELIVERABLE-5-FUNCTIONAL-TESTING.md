@@ -471,9 +471,12 @@ No other defects were found during Milestone 5 testing.
 
 ### 7.1 Functional components and features
 
-The functional-component IDs below are those used in the code and UML references (FC-01 User & Account Management,
-FC-02 Menu Management, FC-04 Payment). **Cart, checkout, order and dashboard functions carry no FC ID** in the
-repository, so they are traced to the implemented feature and its API instead.
+The component IDs below are those of the Deliverable 4 component design: functional components FC-01 User &
+Account Management, FC-02 Menu Management, FC-03 Order Management and FC-04 Payment Management, and middleware
+components MW-02 to MW-06. **Correction (Milestone 6 D3):** the first version of this table marked the cart, checkout,
+order and dashboard functions "—" because Deliverable 4 was not in the repository. Deliverable 4 defines FC-03 Order
+Management as covering the cart, quantity changes, item removal, total calculation and order submission, so they are
+now traced to FC-03. Only the component column changed; the recorded results are unchanged.
 
 | Test case | Functional component | Implemented feature (API / page) |
 |---|---|---|
@@ -481,25 +484,26 @@ repository, so they are traced to the implemented feature and its API instead.
 | TC-02 | FC-01 | Sign-in and sign-out: `POST /api/auth/login`, `/logout`, `GET /api/me` |
 | TC-03 | FC-01 (sessions) | Authentication and session expiry: all protected pages and endpoints |
 | TC-04 | FC-02 | Menu: `GET /api/menu`; `menu.html` filters |
-| TC-05 | — (Cart) | Add to cart: `POST /api/cart/items`; menu |
-| TC-06 | — (Cart) | Quantities: `PUT /api/cart/items/{id}`; `cart.html` |
-| TC-07 | — (Cart) | Remove and clear: `DELETE /api/cart/items/{id}`, `DELETE /api/cart` |
-| TC-08 | — (Checkout/Order) | Checkout eligibility: `POST /api/checkout`; cart and checkout pages |
-| TC-09 | FC-04 | Simulated card payment; checkout |
-| TC-10 | FC-04 (receipt); — (Order) | Confirmation: `GET /api/orders/{id}`; `order.html` |
+| TC-05 | FC-03 | Add to cart: `POST /api/cart/items`; menu |
+| TC-06 | FC-03 | Quantities: `PUT /api/cart/items/{id}`; `cart.html` |
+| TC-07 | FC-03 | Remove and clear: `DELETE /api/cart/items/{id}`, `DELETE /api/cart` |
+| TC-08 | FC-03 | Checkout eligibility: `POST /api/checkout`; cart and checkout pages |
+| TC-09 | FC-04; FC-03 (checkout) | Simulated card payment; checkout |
+| TC-10 | FC-03 (order); FC-04 (receipt) | Confirmation: `GET /api/orders/{id}`; `order.html` |
 | TC-11 | FC-04 | Declined payment and retry: `POST /api/orders/{id}/payment` |
 | TC-12 | FC-04 | Unknown payment outcome (pending) |
-| TC-13 | FC-04; — (Checkout/Order) | Idempotent checkout and recovery (`Idempotency-Key`) |
-| TC-14 | — (Order, Dashboard) | Order history `GET /api/orders`; dashboard `GET /api/dashboard` |
-| TC-15 | FC-01 (identity); — (Order, Cart, Dashboard) | Data isolation: customer from the session only |
-| TC-16 | FC-01 (roles) | Staff authorisation (403) on customer operations |
-| TC-17 | FC-01; — (Cart, Order) | Persistence (H2) across sign-out and restart |
-| TC-18 | — (all API endpoints) | Error envelopes, validation, failure handling |
-| TC-19 | FC-02; — (Cart, Checkout) | Item availability |
-| TC-20 | FC-01, FC-02, FC-04; — (Cart, Checkout, Order, Dashboard) | The complete customer journey |
+| TC-13 | FC-03, FC-04; MW-06 | Idempotent checkout and recovery (`Idempotency-Key`) |
+| TC-14 | FC-03; FC-01 + FC-03 (dashboard) | Order history `GET /api/orders`; dashboard `GET /api/dashboard` |
+| TC-15 | MW-04 with FC-01 (identity); FC-03 data | Data isolation: customer from the session only |
+| TC-16 | MW-04 with FC-01 (roles) | Staff authorisation (403) on customer operations |
+| TC-17 | MW-05, MW-06; FC-01, FC-03 data | Persistence (H2) across sign-out and restart |
+| TC-18 | MW-02 (all API endpoints) | Error envelopes, validation, failure handling |
+| TC-19 | FC-02, FC-03 | Item availability |
+| TC-20 | FC-01, FC-02, FC-03, FC-04 | The complete customer journey |
 
-FC-05 (Inventory) and FC-08 (Loyalty) exist as back-end modules but are not part of the customer website. They are
-not covered by these functional test cases.
+FC-05 Inventory Management and FC-08 Loyalty Management exist as back-end modules but are not part of the customer
+website. FC-06 Workspace Reservation, FC-07 Event Management, FC-09 Employee Management and FC-10 Reporting &
+Analytics are not implemented in the prototype. None of these are covered by these functional test cases.
 
 ### 7.2 User journey touchpoints
 

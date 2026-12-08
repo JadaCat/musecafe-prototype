@@ -19,11 +19,14 @@ were closed in T2 by `coverage-gaps.e2e.mjs` and `lifecycle.e2e.mjs`.
     and iPhone 13 emulation.
 * **Documentation.** `docs/API-REFERENCE.md`, `docs/END-TO-END-TESTING.md`, and `docs/MILESTONE-2-NOTES.md` to
   `docs/MILESTONE-4-NOTES.md`.
-* **Functional components (FC) used for traceability.** These are the IDs that appear in the code and UML
-  references: FC-01 User & Account Management, FC-02 Menu Management, FC-04 Payment. The cart, order, checkout and
-  dashboard modules carry no FC number in the repository; they are traced to the API feature (e.g. "Cart API").
-  **The Deliverable 5 assignment text is not in the repository,** so the mapping to its required requirement IDs must
-  be confirmed by the team.
+* **Functional components (FC) used for traceability.** The IDs are those of the Deliverable 4 component design:
+  FC-01 User & Account Management, FC-02 Menu Management, FC-03 Order Management, FC-04 Payment Management.
+  **Correction (Milestone 6 D3):** when this matrix was approved, Deliverable 4 was not in the repository and the cart,
+  checkout, order and dashboard features were traced only to their API (e.g. "Cart API"). Deliverable 4 defines FC-03
+  Order Management as covering the cart, quantity changes, item removal, total calculation and order submission, so
+  the Requirement rows below now name FC-03. Cases that test middleware name the Deliverable 4 middleware component
+  (MW-02, MW-04, MW-05, MW-06). Only the component labels changed; the procedures, expectations,
+  coverage and recorded results are unchanged.
 
 **Test types**
 
@@ -104,7 +107,7 @@ were closed in T2 by `coverage-gaps.e2e.mjs` and `lifecycle.e2e.mjs`.
 
 | | |
 |---|---|
-| Requirement | Cart API: `POST /api/cart/items` |
+| Requirement | FC-03 Order Management (add to cart): `POST /api/cart/items` |
 | Objective | A signed-in customer adds items; a signed-out visitor is sent to login and brought back; repeated clicks add once |
 | Preconditions | Customer account; menu available |
 | Procedure | 1. Signed out, click *Add to cart*. 2. Sign in. 3. Add an item, then add the same item again. 4. Click *Add to cart* several times quickly during a slow response. |
@@ -117,7 +120,7 @@ were closed in T2 by `coverage-gaps.e2e.mjs` and `lifecycle.e2e.mjs`.
 
 | | |
 |---|---|
-| Requirement | Cart API: `PUT /api/cart/items/{menuItemId}` (0–99) |
+| Requirement | FC-03 Order Management (change quantities): `PUT /api/cart/items/{menuItemId}` (0–99) |
 | Objective | Quantities change through +, −, or a typed number; invalid values are refused; the server's cart is authoritative |
 | Preconditions | Cart with at least two items |
 | Procedure | 1. Press + (with the keyboard). 2. Type 5 and press Enter. 3. Type "abc", "100" and "-1". 4. Press Escape. 5. Press −. 6. Press + twice quickly during a slow response. 7. Make an update fail (server error). |
@@ -130,7 +133,7 @@ were closed in T2 by `coverage-gaps.e2e.mjs` and `lifecycle.e2e.mjs`.
 
 | | |
 |---|---|
-| Requirement | Cart API: `DELETE /api/cart/items/{id}`, `PUT … quantity 0`, `DELETE /api/cart` |
+| Requirement | FC-03 Order Management (remove items): `DELETE /api/cart/items/{id}`, `PUT … quantity 0`, `DELETE /api/cart` |
 | Objective | Items can be removed individually or all at once; clearing asks for confirmation; the page changes only after the server confirms |
 | Preconditions | Cart with several items |
 | Procedure | 1. *Remove* one line. 2. Type 0 on the last line. 3. Refill; *Clear cart*, then cancel (Escape, then *Keep my cart*). 4. *Clear cart* and confirm. |
@@ -143,7 +146,7 @@ were closed in T2 by `coverage-gaps.e2e.mjs` and `lifecycle.e2e.mjs`.
 
 | | |
 |---|---|
-| Requirement | Checkout API: `POST /api/checkout` (`Idempotency-Key` header, `cardToken`); 409 for an empty cart or unavailable items |
+| Requirement | FC-03 Order Management (order submission): `POST /api/checkout` (`Idempotency-Key` header, `cardToken`); 409 for an empty cart or unavailable items |
 | Objective | Checkout is offered only for a non-empty cart of available items, the reason is explained otherwise, and the server's final check is respected |
 | Preconditions | Customer; empty cart / cart with an unavailable item / valid cart |
 | Procedure | 1. Open the cart and checkout with an empty cart. 2. With an unavailable item in the cart. 3. Make an item unavailable while the checkout page is open, then *Place order*. 4. API: checkout without an `Idempotency-Key`, with a card number, with an invalid key. |
@@ -156,7 +159,7 @@ were closed in T2 by `coverage-gaps.e2e.mjs` and `lifecycle.e2e.mjs`.
 
 | | |
 |---|---|
-| Requirement | FC-04 Payment (simulated processor, `tok_visa`); checkout |
+| Requirement | FC-04 Payment Management (simulated processor, `tok_visa`); FC-03 checkout |
 | Objective | An approved demonstration payment places and pays the order exactly once |
 | Preconditions | Customer with a valid cart |
 | Procedure | 1. Open checkout; confirm the three labelled demonstration options and that no card field exists. 2. Choose "Approved payment" and *Place order*. 3. Click *Place order* repeatedly during a slow response. |
@@ -169,7 +172,7 @@ were closed in T2 by `coverage-gaps.e2e.mjs` and `lifecycle.e2e.mjs`.
 
 | | |
 |---|---|
-| Requirement | Order API: `GET /api/orders/{id}`; FC-04 receipt |
+| Requirement | FC-03 Order Management (order record): `GET /api/orders/{id}`; FC-04 receipt |
 | Objective | The confirmation shows the order number, status, items at their historical prices, quantities, the total and the receipt number |
 | Preconditions | A paid order |
 | Procedure | 1. After a paid checkout, read the confirmation. 2. Change a menu price (service level), then reopen the order. 3. Open `/order.html?id=<id>` directly after signing in. |
@@ -208,7 +211,7 @@ were closed in T2 by `coverage-gaps.e2e.mjs` and `lifecycle.e2e.mjs`.
 
 | | |
 |---|---|
-| Requirement | Checkout idempotency (`Idempotency-Key`; a repeat returns the existing order; no double charge) |
+| Requirement | FC-03 / FC-04: checkout idempotency (`Idempotency-Key`; a repeat returns the existing order; no double charge) |
 | Objective | A lost response, a refresh mid-request or an expired session never produces a duplicate order or payment, and the customer can finish safely |
 | Preconditions | Customer with a valid cart |
 | Procedure | 1. *Place order*; the server places the order but the browser loses the answer. 2. *Finish my checkout*. 3. Repeat with a page refresh while the request is in progress. 4. Repeat with an expired session at *Place order*. |
@@ -221,7 +224,7 @@ were closed in T2 by `coverage-gaps.e2e.mjs` and `lifecycle.e2e.mjs`.
 
 | | |
 |---|---|
-| Requirement | Order API: `GET /api/orders` (newest first); Dashboard API: `GET /api/dashboard` (5 most recent) |
+| Requirement | FC-03 Order Management: `GET /api/orders` (newest first); FC-01 + FC-03 customer dashboard: `GET /api/dashboard` (5 most recent) |
 | Objective | Order history and the dashboard show the same orders, totals, statuses and receipts as the order itself |
 | Preconditions | Customer with paid, declined and pending orders |
 | Procedure | 1. Open Order history. 2. Open the dashboard. 3. Compare each order's number, date, total, order status, payment status and receipt with its order page and the API. 4. *View order* from the history. |
@@ -234,7 +237,7 @@ were closed in T2 by `coverage-gaps.e2e.mjs` and `lifecycle.e2e.mjs`.
 
 | | |
 |---|---|
-| Requirement | Security: the customer always comes from the session; another customer's orders are indistinguishable from missing ones |
+| Requirement | MW-04 Authentication, Session & Authorization with FC-01: the customer always comes from the session; another customer's orders are indistinguishable from missing ones |
 | Objective | A customer can never see or pay another customer's order, cart or dashboard data |
 | Preconditions | Customers A (with orders) and B |
 | Procedure | 1. As B, open A's order URL. 2. As B, call `GET /api/orders/{A's id}` and `POST …/payment`. 3. As B, open the history and dashboard. 4. Try passing a customer or cart id in requests. |
@@ -247,7 +250,7 @@ were closed in T2 by `coverage-gaps.e2e.mjs` and `lifecycle.e2e.mjs`.
 
 | | |
 |---|---|
-| Requirement | Authorization: customer-only operations require the CUSTOMER role and a customer profile; others get 403 |
+| Requirement | MW-04 / FC-01 role check: customer-only operations require the CUSTOMER role and a customer profile; others get 403 |
 | Objective | A staff account can browse the public menu but cannot use any customer operation, and the website explains why |
 | Preconditions | A staff account (BARISTA role). The website has no staff management; tests create one through the service layer (Java) or by changing a role in the throwaway database (browser) |
 | Procedure | 1. Sign in as staff. 2. Open the dashboard, cart, checkout, order history and an order page. 3. Add to cart from the menu. 4. Call each customer endpoint. |
@@ -260,7 +263,7 @@ were closed in T2 by `coverage-gaps.e2e.mjs` and `lifecycle.e2e.mjs`.
 
 | | |
 |---|---|
-| Requirement | Milestone 1/2 persistence (H2 file database): accounts, carts and orders survive sign-out and application restarts |
+| Requirement | MW-05 Data Access Layer and MW-06 Transaction & Concurrency Manager (H2 file database, Milestones 1/2): accounts, carts and orders survive sign-out and application restarts |
 | Objective | Data entered by a customer is still there after signing out and in, and after the application restarts |
 | Preconditions | File-based database |
 | Procedure | 1. Register, fill a cart, place an order. 2. Sign out and sign in. 3. Restart the application. 4. Sign in again; check the account, cart and order history. |
@@ -273,7 +276,7 @@ were closed in T2 by `coverage-gaps.e2e.mjs` and `lifecycle.e2e.mjs`.
 
 | | |
 |---|---|
-| Requirement | API conventions (400/401/404/405/409/413/415 error envelope); website error states |
+| Requirement | MW-02 Web Routing & Controller Layer: API conventions (400/401/404/405/409/413/415 error envelope); website error states |
 | Objective | Invalid input is refused with clear messages; network and server failures show recovery options and are never reported as success |
 | Preconditions | Application running |
 | Procedure | 1. API: malformed JSON, unknown route, wrong method, oversized body, wrong content type, malformed UUID. 2. Website: invalid form input (TC-01, TC-06). 3. Malformed order link. 4. Simulated network and server failures on the menu, dashboard, cart, checkout, history and order pages. |
@@ -286,7 +289,7 @@ were closed in T2 by `coverage-gaps.e2e.mjs` and `lifecycle.e2e.mjs`.
 
 | | |
 |---|---|
-| Requirement | FC-02: availability; Cart API 409 for unavailable items |
+| Requirement | FC-02: availability; FC-03 cart refuses unavailable items (409) |
 | Objective | Unavailable items can't be ordered; an item that becomes unavailable is flagged in the cart, excluded from the subtotal and blocks checkout until removed |
 | Preconditions | An item marked unavailable (service level, or in the throwaway database) |
 | Procedure | 1. Menu: an unavailable item. 2. Add an item that has just become unavailable. 3. Cart containing an item that became unavailable: try to raise, lower and remove it, and check out. |
@@ -299,7 +302,7 @@ were closed in T2 by `coverage-gaps.e2e.mjs` and `lifecycle.e2e.mjs`.
 
 | | |
 |---|---|
-| Requirement | The whole customer journey (Login → Dashboard → Menu → Cart → Checkout → Order Confirmation → History) |
+| Requirement | FC-01 to FC-04: the whole customer journey (Login → Dashboard → Menu → Cart → Checkout → Order Confirmation → History) |
 | Objective | The website and backend work together from landing page to sign-out, with consistent data across pages |
 | Preconditions | Packaged application, fresh throwaway database |
 | Procedure | The 16 steps in `docs/MILESTONE-4-NOTES.md` §1: open, register, sign in, dashboard, filter the menu, add three items, change quantities, review the total, checkout, approved payment, confirmation, history, reopen, dashboard, sign out, sign in again |
