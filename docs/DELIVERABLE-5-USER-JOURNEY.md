@@ -434,11 +434,11 @@ They appear in the diagrams only as grey, dashed elements.
 
 | Touchpoint | Status in the repository |
 |---|---|
-| Order collection at the counter | The landing page invites customers to "collect at the counter", but no pickup or collection step exists. The journey ends when the order is paid |
+| Order collection at the counter | No pickup or collection step exists; the journey ends when the order is paid. Since D2 (presentation correction P-4) the landing page says so: "In-café pickup isn't part of this prototype" |
 | Staff order handling (preparing, ready, collected) | Not implemented. `OrderStatus` has only `AWAITING_PAYMENT`, `PAYMENT_PENDING` and `PAID`; staff handling is documented as out of scope |
 | Resolution of pending payments | A staff service operation (`PaymentService.resolvePendingCardPayment`) with no HTTP endpoint. Customers see an explanation (L-04) |
 | Staff and management screens | None. Staff accounts are recognised and restricted (TC-16); there is no staff interface (L-07) |
-| Creative workspace reservation | Described on the landing page ("Creative workspace" feature card) only. No workspace or reservation code exists in this repository |
+| Creative workspace reservation | Described on the landing page ("Creative workspace" feature card) only, which since D2 (P-4) states that workspace booking isn't part of this online prototype. No workspace or reservation code exists in this repository |
 | Loyalty (FC-08) | A back-end module (`com.musecafe.loyalty`), not routed over HTTP and not shown to customers |
 | Inventory (FC-05) | A back-end module (`com.musecafe.inventory`), not routed over HTTP |
 | Menu administration (FC-02) | Back-end operations only; the website shows the public menu |

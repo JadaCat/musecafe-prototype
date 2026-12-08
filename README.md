@@ -15,7 +15,7 @@ JSON API and a vanilla HTML/CSS/JavaScript website (served by the same applicati
 | Milestone 3 | Customer website: F1 architecture and design system; F2 login, registration and dashboard; F3 menu; F4 cart; F5 checkout and order confirmation; F6 order history | `phase-3-frontend` | done |
 | Milestone 4 | Frontend–backend integration and system verification: full-journey and site-audit browser tests, defects fixed | `phase-3-frontend` | done |
 | Milestone 5 | Functional testing and test documentation (Deliverable 5): T1 test matrix, T2 execution and evidence, T3 final report | `phase-3-frontend` | done |
-| Milestone 6 | Final deliverable preparation (Deliverable 5): D1 user journey map and requirements traceability | `phase-3-frontend` | D1 done, awaiting review |
+| Milestone 6 | Final deliverable preparation (Deliverable 5): D1 user journey map and requirements traceability; D2 prototype demonstration preparation | `phase-3-frontend` | D1 approved; D2 done, awaiting review |
 
 Notes per milestone: [`docs/MILESTONE-1-NOTES.md`](docs/MILESTONE-1-NOTES.md),
 [`docs/MILESTONE-2-NOTES.md`](docs/MILESTONE-2-NOTES.md),
@@ -35,6 +35,7 @@ Notes per milestone: [`docs/MILESTONE-1-NOTES.md`](docs/MILESTONE-1-NOTES.md),
 | [`docs/MILESTONE-4-NOTES.md`](docs/MILESTONE-4-NOTES.md) | Integration verification: full journey, site audit, payment safety, security, accessibility, defects fixed |
 | **[`docs/DELIVERABLE-5-FUNCTIONAL-TESTING.md`](docs/DELIVERABLE-5-FUNCTIONAL-TESTING.md)** | **Deliverable 5 final functional testing report**: overview, environment, strategy, all 20 test cases with results, defect DEF-T2-01, traceability, limitations, conclusion |
 | **[`docs/DELIVERABLE-5-USER-JOURNEY.md`](docs/DELIVERABLE-5-USER-JOURNEY.md)** | **Deliverable 5 §5.1 user journey map**: stakeholders, nine journey phases, journey map and flow diagrams ([`docs/diagrams/`](docs/diagrams/)), error paths, traceability to screens, endpoints, FC IDs and TC-01–TC-20 |
+| **[`docs/DELIVERABLE-5-PROTOTYPE-DEMO.md`](docs/DELIVERABLE-5-PROTOTYPE-DEMO.md)** | **Deliverable 5 §5.2 prototype demonstration guide**: scope, startup on a clean demo database, timed walkthrough with exact actions, expected responses, optional error scenarios, troubleshooting, CI verification (run #29) and limitations |
 | [`docs/FUNCTIONAL-TEST-MATRIX.md`](docs/FUNCTIONAL-TEST-MATRIX.md) | Milestone 5: the 20 functional test cases, traceability and coverage |
 | [`docs/test-evidence/`](docs/test-evidence/README.md) | Milestone 5 test execution evidence: environment, results per suite and per test case, logs, screenshots, limitations, manual checklist |
 | [`docs/PLACEHOLDERS.md`](docs/PLACEHOLDERS.md) | What is still a placeholder or limitation |
@@ -76,10 +77,12 @@ The website's JavaScript unit tests need only Node.js 18+ (no npm packages):
 node --test src/test/js/*.test.mjs
 ```
 
-GitHub Actions runs both on every push (`.github/workflows/ci.yml`).
+GitHub Actions runs both on every push (`.github/workflows/ci.yml`). A second job, **Demonstration verification**, runs
+only when started by hand (Actions → CI → Run workflow): it packages the jar and runs all the browser suites below,
+including the demonstration, on a throwaway database, and uploads the screenshots.
 
-The Playwright browser tests (`src/test/browser/`: the full customer journey, a whole-site audit, the F2–F6 page
-suites, and the Milestone 5 coverage-gap and lifecycle suites) run locally against the packaged application on a
+The Playwright browser tests (`src/test/browser/`: the scripted demonstration, the full customer journey, a whole-site
+audit, the F2–F6 page suites, and the Milestone 5 coverage-gap and lifecycle suites) run locally against the packaged application on a
 throwaway database. They need Playwright with Chromium:
 
 ```bash
@@ -141,7 +144,8 @@ leaves the outcome unknown; card numbers are always rejected. A complete journey
 ```
 musecafe-prototype/
 ├── pom.xml                         Maven build (Spring Boot 3.3.5, Java 21)
-├── .github/workflows/ci.yml        Node frontend unit tests; mvn clean test on Java 21; fails if tests create ./data
+├── .github/workflows/ci.yml        Node frontend unit tests; mvn clean test on Java 21; fails if tests create ./data;
+│                                   manual demonstration-verification job (all browser suites)
 ├── docs/                           API reference, frontend integration, testing, milestone notes, placeholders
 ├── tools/                          run-browser-tests.sh (all browser tests on a throwaway database); UML-validation
 │                                   scripts (need the D0–D8 PlantUML sources, not in this repository)
