@@ -5,7 +5,7 @@
 | System | Muse Café: Café and Creative Workspace Management System (customer website and back-end API) |
 | Repository and branch | `JadaCat/musecafe-prototype`, branch `phase-3-frontend` |
 | Baseline | Commit `850bc9f` (D1 approved): functional tests 20/20, browser 845/845, Java 219/219, JavaScript 140/140, GitHub Actions run #25 |
-| Verified build | Commit `bfdc482`, GitHub Actions **run #33** (manual demonstration verification, after correction P-5); earlier run #29 at `65be9ee`: see [section 9](#9-demonstration-verification-results) |
+| Verified build | Commit `bfdc482`, GitHub Actions **run #33** (manual demonstration verification after correction P-5; source of the report's screenshots); earlier run #29 at `65be9ee`: see [section 9](#9-demonstration-verification-results). macOS demonstration package: runs #38 and #40 (`c40cc06`); the final package is built by the manual run on `main` after integration |
 | Companion documents | [`DELIVERABLE-5-USER-JOURNEY.md`](DELIVERABLE-5-USER-JOURNEY.md) (5.1), [`DELIVERABLE-5-FUNCTIONAL-TESTING.md`](DELIVERABLE-5-FUNCTIONAL-TESTING.md) (5.3), [`API-REFERENCE.md`](API-REFERENCE.md) |
 
 ---

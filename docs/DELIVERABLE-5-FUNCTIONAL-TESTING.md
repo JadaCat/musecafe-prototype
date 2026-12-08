@@ -175,6 +175,17 @@ results are claimed in this report.
 
 ## 4. Functional test cases
 
+> **Audit note (Milestone 6 D5, 2026-12-08).** The per-suite browser logs named in the evidence rows below
+> (`logs/browser-<suite>.log`, `logs/post-fix/browser-<suite>.log` and
+> `logs/post-fix/browser-coverage-gaps-against-unfixed-code.log`) were produced in the 2026-11-24 executions but were
+> **never committed**: the repository's `*.log` ignore rule excluded them, and the original files no longer exist.
+> The committed record of those executions is the runner summaries (`logs/browser-runner-summary.txt`, with the
+> original `coverage-gaps 42/45` failure, and `logs/post-fix/browser-runner-summary.txt`), the Java and JavaScript
+> summaries, the per-case results in `functional-test-results.md` and the 27 screenshots. The recorded results are
+> unchanged. Later full browser logs of the same suites (not the original executions) are kept as the
+> `browser-test-results` artifact of the manual GitHub Actions runs (#29, #33, #38, #40 and the final run on `main`).
+
+
 The full procedures and traceability for each case are in [`FUNCTIONAL-TEST-MATRIX.md`](FUNCTIONAL-TEST-MATRIX.md).
 The complete recorded results, including actual values and every cited check, are in
 [`test-evidence/functional-test-results.md`](test-evidence/functional-test-results.md).
