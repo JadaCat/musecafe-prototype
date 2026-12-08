@@ -123,7 +123,7 @@ function footer() {
             "div.container.site-footer__inner",
             null,
             h("div", null, h("div.site-footer__brand", { text: "Muse Café" }), h("p.mb-0", { text: "Specialty coffee and a quiet place to make things." })),
-            h("p.mb-0", null, "Prototype · Milestone 3 · ", h("a", { href: "/styleguide.html", text: "Design system" })),
+            h("p.mb-0", { text: "Muse Café · Academic Prototype" }),
         ),
     );
 }
