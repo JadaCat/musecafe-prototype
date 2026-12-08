@@ -4,8 +4,8 @@
  *
  *  Primary walkthrough (D1-D10): landing page · registration · sign in · dashboard · menu filter · add to cart ·
  *  quantity and totals · checkout with the approved simulated payment · confirmation and receipt · order history.
- *  Presentation checks (P-1 to P-4): footer label, no developer link in the footer, simulated-payment wording,
- *  prototype-scope wording, no milestone labels on customer pages.
+ *  Presentation checks (P-1 to P-5): footer label, no developer link in the footer, simulated-payment wording,
+ *  prototype-scope wording, no milestone labels and no pickup promises on customer pages.
  *  Optional error scenarios (N1-N2, run after the walkthrough so they never interrupt it): wrong password;
  *  declined payment, then a successful retry on the same order.
  *
@@ -42,10 +42,14 @@ async function presentationChecks(page, step) {
     const footerLinks = await page.locator(".site-footer a").evaluateAll((as) => as.map((a) => a.getAttribute("href")));
     const visible = await page.locator("body").innerText();
     const devWords = visible.match(/Milestone|Design system|\bF[1-6]\b|TODO|Lorem/g) ?? [];
+    // P-5 (D3): no page may promise physical collection or staff fulfilment, in the text or the page description.
+    const description = await page.evaluate(() => document.querySelector('meta[name="description"]')?.content ?? "");
+    const pickup = `${visible} ${description}`.match(/(collect|pick ?up)[^.]{0,20}at the counter|at the counter to collect|skip the queue/gi) ?? [];
     pagesChecked.push(new URL(page.url()).pathname);
     check(`${step}: footer reads "${FOOTER}", no developer link, no milestone or development labels on the page`,
         footer.includes(FOOTER) && !footer.includes("Milestone") && !footerLinks.some((h) => h?.includes("styleguide")) && devWords.length === 0,
         devWords.join(", ") || footerLinks.join(" "));
+    check(`${step}: no pickup or counter-collection promise in the page text or description (P-5)`, pickup.length === 0, pickup.join(" | "));
 }
 async function navTo(page, label) {
     await page.locator(".site-nav__link", { hasText: label }).click();
@@ -147,6 +151,9 @@ await timed("D5", async () => {
     const categories = await page.locator(".menu__category h2").allTextContents();
     await page.locator("[data-filter]", { hasText: "Bakery" }).click();
     const filtered = await page.locator(".menu__category h2").allTextContents();
+    const lead = await text(page, ".page-header__lead");
+    check("P-5: the menu introduction states that collecting orders in the café isn't part of the prototype",
+        /Collecting orders in the café isn't part of this prototype/.test(lead) && !/collect it at the counter/i.test(lead), lead);
     check("D5: the menu lists Coffee, Tea & Other Drinks, Bakery and Light Bites; the Bakery filter shows only Bakery",
         ["Coffee", "Tea & Other Drinks", "Bakery", "Light Bites"].every((c) => categories.includes(c)) && filtered.join() === "Bakery" &&
         pathOf(page).startsWith("/menu.html?category="), `${categories.join(", ")} -> ${filtered.join(", ")}`);
@@ -203,6 +210,9 @@ await timed("D9", async () => {
     // D9. Order confirmation and receipt.
     orderNumber = await text(page, '[data-field="order-number"]');
     receipt = await text(page, '[data-field="receipt"]');
+    const notice = await page.locator(".order__outcome").innerText();
+    check("P-5: the confirmation notice states that collection and staff preparation are outside the prototype",
+        /Collecting orders in the café and staff preparation aren't part of this prototype/.test(notice) && !/at the counter/i.test(notice), notice.replace(/\n/g, " | "));
     check("D9: Place order confirms the order: heading, order number, receipt number, Paid status and $12.50 total",
         (await text(page, "h1")) === "Thank you, your order is confirmed" && orderNumber.length > 0 && receipt.length > 0 &&
         (await text(page, ".order-details .status")) === "Paid" && (await text(page, '[data-field="total"]')) === "$12.50",

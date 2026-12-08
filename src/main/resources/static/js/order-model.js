@@ -10,7 +10,7 @@ const MESSAGES = {
         title: "Order confirmed",
         tone: "success",
         heading: "Thank you, your order is confirmed",
-        message: "Your payment was received. Show your order number at the counter to collect it.",
+        message: "Your payment was received and your order is recorded. Collecting orders in the café and staff preparation aren't part of this prototype.",
     },
     declined: {
         title: "Payment declined",
