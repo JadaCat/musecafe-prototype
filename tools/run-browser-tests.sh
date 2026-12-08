@@ -3,7 +3,10 @@
 #
 #   tools/run-browser-tests.sh            # all suites
 #   tools/run-browser-tests.sh journey    # one or more suites by name (journey, site-audit, auth-dashboard,
-#                                         # menu, cart, checkout, orders, coverage-gaps, lifecycle)
+#                                         # menu, cart, checkout, orders, coverage-gaps, lifecycle, demo)
+#
+# "demo" is the scripted prototype demonstration (docs/DELIVERABLE-5-PROTOTYPE-DEMO.md). It runs first, on the
+# untouched sample menu (other suites change item availability), and changes only its own customer's data.
 #
 # "lifecycle" starts and stops its own copy of the application (port 18081, its own throwaway database) because it
 # tests session expiry and a restart; every other suite uses the application started here.
@@ -18,7 +21,7 @@ PORT="${PORT:-18080}"
 OUT="target/browser-tests"
 SUITES=("$@")
 if [ ${#SUITES[@]} -eq 0 ]; then
-    SUITES=(journey site-audit auth-dashboard menu cart checkout orders coverage-gaps lifecycle)
+    SUITES=(demo journey site-audit auth-dashboard menu cart checkout orders coverage-gaps lifecycle)
 fi
 
 H2_JAR="$(ls ~/.m2/repository/com/h2database/h2/*/h2-*.jar 2>/dev/null | grep -v sources | sort | tail -1)"
