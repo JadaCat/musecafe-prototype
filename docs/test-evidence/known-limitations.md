@@ -50,7 +50,8 @@ No other defects were found in T2.
 
 | ID | Limitation |
 |---|---|
-| C-01 | **No manual execution has been recorded.** Six manual scripts are prepared ([`manual-test-checklist.md`](manual-test-checklist.md)) for a human tester |
+| C-01 | **No manual execution has been recorded.** Six manual scripts are prepared ([`manual-test-checklist.md`](manual-test-checklist.md)) for a human tester *(Update, 8 Dec 2026: Jada Rivera executed parts of M-01 and M-03–M-06 manually in Safari on macOS; M-02 was not executed manually. One defect, DEF-M-01, was found. See [`manual-safari/`](manual-safari/README.md).)* |
+| DEF-M-01 | **Open defect found in manual Safari testing (8 Dec 2026):** at narrow widths the collapsed-menu button is drawn as an empty circle in Safari (the SVG menu icon has no size). Medium usability impact on phones and narrow windows; not fixed. See [`manual-safari/`](manual-safari/README.md). |
 | C-02 | **Accessibility** is checked by automated rules (headings, names, labels, targets, focus indicators, live regions) and design-token contrast; no screen-reader software or per-element contrast audit was used |
 | C-03 | **Simulated failures:** network and server failures in the browser tests are produced by Playwright request interception |
 | C-04 | **Some setup is done directly in the throwaway database:** unavailable items and staff roles (no website function exists for either) |

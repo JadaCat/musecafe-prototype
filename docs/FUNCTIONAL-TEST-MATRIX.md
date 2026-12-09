@@ -34,7 +34,7 @@ were closed in T2 by `coverage-gaps.e2e.mjs` and `lifecycle.e2e.mjs`.
 * **Auto-N:** Node unit test (`node --test src/test/js/*.test.mjs`; runs in CI).
 * **Auto-B:** Playwright browser test against the packaged jar on a throwaway database (`tools/run-browser-tests.sh`;
   run locally, **not** in CI).
-* **Manual:** performed and recorded by a person. **No manual execution of the website has been recorded so far.**
+* **Manual:** performed and recorded by a person. **No manual execution of the website has been recorded so far.** *(Update, 8 Dec 2026: Jada Rivera executed parts of M-01 and M-03–M-06 manually in Safari on macOS; M-02 was not executed manually. One defect, DEF-M-01, was found. See [`test-evidence/manual-safari/`](test-evidence/manual-safari/README.md).)*
   The only recorded manual run is the Milestone 2 API run with `curl` in `docs/END-TO-END-TESTING.md`.
 
 **Evidence currently available**
@@ -348,4 +348,4 @@ were closed in T2 by `coverage-gaps.e2e.mjs` and `lifecycle.e2e.mjs`.
    menu's unavailable states use mocks (TC-19).
 6. **Single browser engine:** all browser tests use Chromium; Firefox and WebKit are not covered.
 7. **The assignment's own requirement list is not available,** so traceability to the Deliverable 5 rubric is
-   unconfirmed.
+   unconfirmed. *(Update, 8 Dec 2026: Jada Rivera executed parts of M-01 and M-03–M-06 manually in Safari on macOS; M-02 was not executed manually. One defect, DEF-M-01, was found. See [`test-evidence/manual-safari/`](test-evidence/manual-safari/README.md).)*

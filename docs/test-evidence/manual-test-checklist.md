@@ -2,8 +2,9 @@
 
 > **Execution record (Milestone 6, 2026-12-09).** These six scripts were executed step by step by automated
 > browser execution (Playwright, Chromium) in GitHub Actions run #52: 6 of 6 scenarios passed. Results, one recorded
-> script discrepancy (M-01 step 2) and screenshots are in [`supplementary/`](supplementary/README.md). No script has
-> been executed manually by a person. The blank forms below are kept as originally written.
+> script discrepancy (M-01 step 2) and screenshots are in [`supplementary/`](supplementary/README.md). Jada Rivera
+> later executed parts of them manually in Safari on macOS (8 Dec 2026; M-02 not executed): see
+> [`manual-safari/`](manual-safari/README.md). The blank forms below are kept as originally written.
 
 Six short scripts for a **human tester**: M-01 to M-06, about 30–40 minutes in total.
 

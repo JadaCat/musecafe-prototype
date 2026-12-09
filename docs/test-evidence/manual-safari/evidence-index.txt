@@ -1,0 +1,34 @@
+Muse Café — manual Safari testing, 8 December 2026 (tester: Jada Rivera)
+Original macOS screenshot name -> evidence file name (images re-encoded and redacted as described in README.md)
+
+Screenshot 2026-12-08 at 10.50.50 PM.webp -> 01-SETUP-Demo-Package-Contents.webp
+Screenshot 2026-12-08 at 10.51.42 PM.webp -> 02-SETUP-macOS-Security-Prompt.webp
+Screenshot 2026-12-08 at 10.53.19 PM.webp -> 03-SETUP-Initial-Landing-Page.webp
+Screenshot 2026-12-08 at 10.54.43 PM.webp -> 04-SETUP-Landing-Page-Desktop.webp
+Screenshot 2026-12-08 at 10.56.27 PM.webp -> 05-SETUP-Landing-Features-and-Menu.webp
+Screenshot 2026-12-08 at 10.56.36 PM.webp -> 06-SETUP-Landing-Ordering-Steps.webp
+Screenshot 2026-12-08 at 10.57.31 PM.webp -> 07-SETUP-Launcher-Status.webp
+Screenshot 2026-12-08 at 10.58.31 PM.webp -> 08-ENV-MacBook-Specifications.webp
+Screenshot 2026-12-08 at 10.58.54 PM.webp -> 09-ENV-Safari-Version.webp
+Screenshot 2026-12-08 at 10.59.46 PM.webp -> 10-AUTH-Sign-In-Page.webp
+Screenshot 2026-12-08 at 11.01.02 PM.webp -> 11-AUTH-Signed-In-Landing.webp
+Screenshot 2026-12-08 at 11.03.05 PM.webp -> 12-AUTH-Initial-Dashboard.webp
+Screenshot 2026-12-08 at 11.05.30 PM.webp -> 13-AUTH-Successful-Signout.webp
+Screenshot 2026-12-08 at 11.07.01 PM.webp -> 14-AUTH-Invalid-Login.webp
+Screenshot 2026-12-08 at 11.07.55 PM.webp -> 15-AUTH-Successful-Login.webp
+Screenshot 2026-12-08 at 11.09.22 PM.webp -> 16-MENU-Menu-Display.webp
+Screenshot 2026-12-08 at 11.10.52 PM.webp -> 17-CART-Initial-Cart.webp
+Screenshot 2026-12-08 at 11.11.41 PM.webp -> 18-CART-Quantity-Update.webp
+Screenshot 2026-12-08 at 11.12.44 PM.webp -> 19-PAY-Approved-Checkout.webp
+Screenshot 2026-12-08 at 11.14.24 PM.webp -> 20-PAY-Approved-Confirmation.webp
+Screenshot 2026-12-08 at 11.15.36 PM.webp -> 21-ORD-First-Order-History.webp
+Screenshot 2026-12-08 at 11.17.47 PM.webp -> 22-PAY-Declined-Payment.webp
+Screenshot 2026-12-08 at 11.19.20 PM.webp -> 23-PAY-Retry-Selection.webp
+Screenshot 2026-12-08 at 11.19.33 PM.webp -> 24-PAY-Successful-Retry.webp
+Screenshot 2026-12-08 at 11.21.47 PM.webp -> 25-ORD-Two-Order-History.webp
+Screenshot 2026-12-08 at 11.27.23 PM.webp -> 26-CART-Cold-Brew.webp
+Screenshot 2026-12-08 at 11.28.09 PM.webp -> 27-PAY-Unknown-Outcome-Selection.webp
+Screenshot 2026-12-08 at 11.28.24 PM.webp -> 28-PAY-Pending-Confirmation.webp
+Screenshot 2026-12-08 at 11.29.40 PM.webp -> 29-PAY-Pending-Status-Check.webp
+Screenshot 2026-12-08 at 11.30.19 PM.webp -> 30-ORD-Final-Order-History.webp
+Screenshot 2026-12-08 at 11.31.14 PM.webp -> 31-JOURNEY-Final-Dashboard.webp
