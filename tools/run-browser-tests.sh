@@ -3,13 +3,14 @@
 #
 #   tools/run-browser-tests.sh            # all suites
 #   tools/run-browser-tests.sh journey    # one or more suites by name (journey, site-audit, auth-dashboard,
-#                                         # menu, cart, checkout, orders, coverage-gaps, lifecycle, demo)
+#                                         # menu, cart, checkout, orders, coverage-gaps, lifecycle, demo, supplementary)
 #
 # "demo" is the scripted prototype demonstration (docs/DELIVERABLE-5-PROTOTYPE-DEMO.md). It runs first, on the
 # untouched sample menu (other suites change item availability), and changes only its own customer's data.
 #
 # "lifecycle" starts and stops its own copy of the application (port 18081, its own throwaway database) because it
-# tests session expiry and a restart; every other suite uses the application started here.
+# tests session expiry and a restart. "supplementary" (scenarios M-01 to M-06) does the same on port 18082 with its
+# own throwaway database. Every other suite uses the application started here.
 #
 # Needs Java 21, Maven, Node.js 18+ and Playwright with Chromium (resolvable by `require("playwright")`).
 # The database lives under target/browser-tests/ and is deleted first; the development database (./data) is never
@@ -21,7 +22,7 @@ PORT="${PORT:-18080}"
 OUT="target/browser-tests"
 SUITES=("$@")
 if [ ${#SUITES[@]} -eq 0 ]; then
-    SUITES=(demo journey site-audit auth-dashboard menu cart checkout orders coverage-gaps lifecycle)
+    SUITES=(demo journey site-audit auth-dashboard menu cart checkout orders coverage-gaps lifecycle supplementary)
 fi
 
 H2_JAR="$(ls ~/.m2/repository/com/h2database/h2/*/h2-*.jar 2>/dev/null | grep -v sources | sort | tail -1)"

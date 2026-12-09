@@ -90,6 +90,8 @@ jobs:
         run: mvn -B --no-transfer-progress -DskipTests package
 
       - name: Run the demonstration and browser suites (throwaway database)
+        env:
+          EVIDENCE_B64: "1" # supplementary scenarios print their screenshots into the log as well
         run: tools/run-browser-tests.sh
 
       - name: Print browser-suite results
@@ -101,6 +103,7 @@ jobs:
             echo "::group::$(basename "$log")"; cat "$log"; echo "::endgroup::"
           done
           echo "Demonstration screenshots:"; ls -1 target/browser-tests/shots/demo-*.png 2>/dev/null || echo "(none)"
+          echo "Supplementary scenario screenshots:"; ls -1 target/browser-tests/shots/M-0*.jpg 2>/dev/null || echo "(none)"
 
       - name: Verify the development database was not used
         if: always()
@@ -114,6 +117,16 @@ jobs:
         with:
           name: demo-screenshots
           path: target/browser-tests/shots/demo-*.png
+          if-no-files-found: warn
+
+      - name: Upload supplementary scenario evidence (M-01 to M-06)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: supplementary-scenarios
+          path: |
+            target/browser-tests/supplementary.log
+            target/browser-tests/shots/M-0*.jpg
           if-no-files-found: warn
 
       - name: Upload browser-suite logs and screenshots
