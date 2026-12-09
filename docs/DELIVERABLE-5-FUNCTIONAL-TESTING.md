@@ -171,7 +171,7 @@ Six cases also have manual scripts in [`test-evidence/manual-test-checklist.md`]
 * M-06 complete journey.
 
 They are optional supplementary verification for a human tester, and their status is **Not Executed**: no manual test
-results are claimed in this report. *(Update, Milestone 6, 2026-12-09: the six scripts were executed by automated browser execution in GitHub Actions run #52, 6 of 6 passed; see [`test-evidence/supplementary/`](test-evidence/supplementary/README.md). They remain supplementary to TC-01–TC-20, and no test has been executed manually.)*
+results are claimed in this report. *(Update, Milestone 6, 2026-12-09: the six scripts were executed by automated browser execution in GitHub Actions run #52, 6 of 6 passed; see [`test-evidence/supplementary/`](test-evidence/supplementary/README.md). They remain supplementary to TC-01–TC-20, and no test has been executed manually.)* *(Update, 8 Dec 2026: Jada Rivera executed parts of M-01 and M-03–M-06 manually in Safari on macOS; M-02 was not executed manually. One defect, DEF-M-01, was found. See [`test-evidence/manual-safari/`](test-evidence/manual-safari/README.md).)*
 
 ## 4. Functional test cases
 

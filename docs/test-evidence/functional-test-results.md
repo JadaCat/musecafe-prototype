@@ -30,7 +30,7 @@ No other case changed between the two executions: every check that passed in the
 * **Automated-B:** Playwright in Chromium against the packaged jar on a throwaway database.
 
 No manual execution has been carried out. Six cases have manual scripts ready
-([`manual-test-checklist.md`](manual-test-checklist.md)) for a human tester.
+([`manual-test-checklist.md`](manual-test-checklist.md)) for a human tester. *(Update, 8 Dec 2026: Jada Rivera executed parts of M-01 and M-03–M-06 manually in Safari on macOS; M-02 was not executed manually. One defect, DEF-M-01, was found. See [`manual-safari/`](manual-safari/README.md).)*
 
 **Evidence**
 
