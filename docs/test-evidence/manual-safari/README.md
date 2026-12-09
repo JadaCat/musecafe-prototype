@@ -38,9 +38,10 @@ automatically; testing continued in Safari.
 | M-04 | Declined payment and retry | TC-11 | **Pass** | 3 / 3 |
 | M-05 | Unknown payment outcome | TC-12 | **Pass** | 4 / 4 |
 | M-06 | Complete customer journey | TC-20 | **Partially executed: core journey passed** | 3 of 8 (steps 1, 4, 6); 2 and 3 partly |
-| Visual review | Appearance, readability, navigation in Safari | site-wide | **One defect found** (DEF-M-01) | – |
+| Visual review | Appearance, readability, navigation in Safari | site-wide | **One defect found** (DEF-M-01, since fixed and verified) | – |
+| DEF-M-01 re-test | Menu button at narrow widths after the fix (9 Dec 2026) | – | **Pass** | 5 / 5 |
 
-No verified step failed. One new defect was found by visual inspection (below).
+No verified step failed. One new defect was found by visual inspection; it was fixed and re-tested (below).
 
 ### MT-00 Start the prototype on macOS (Pass)
 
@@ -118,7 +119,7 @@ matching totals, statuses and receipts.
 | 7 Sign out and in again, order kept | Sign-out/in was done before the orders (`13`–`15`), not after | Not verified |
 | 8 Phone width | Not captured | Not verified |
 
-## Defect found: DEF-M-01 menu button shown empty in Safari at narrow widths
+## Defect DEF-M-01: menu button shown empty in Safari at narrow widths (fixed and verified)
 
 | Field | Details |
 |---|---|
@@ -127,12 +128,30 @@ matching totals, statuses and receipts.
 | Evidence | `10-AUTH-Sign-In-Page.webp`: in a narrow Safari window the header shows the collapsed-menu button as an **empty circle**; the three-line menu icon is missing. In Chromium the same button shows the icon (supplementary screenshot `M-06-step-8-phone-order-history.jpg`). |
 | Likely cause | The icon is an inline SVG (`static/js/ui/dom.js`, `icon()`) with no `width`/`height` attributes and no CSS size rule for `.icon`; Chromium gives it a size inside the flex button, Safari does not. Not confirmed in WebKit, because no WebKit browser is available to the automated tests. |
 | Impact | Below 52rem (about 830 px) wide, e.g. phones and narrow windows, customers see a blank button and may not know where the menu is. The button's accessible name ("Open menu") is set. Wide windows are not affected. Whether the button still works in Safari was not tested. |
-| Status | **Open, not fixed.** No application changes were made in this documentation update. A likely fix is a CSS size for the icon (for example `.icon { width: 1.25rem; height: 1.25rem; }`), to be applied and re-tested only if approved. |
-| Not caught by automation | All automated browser tests run in Chromium only. |
+| Status | **Fixed and verified (9 December 2026).** Fix: commit `898fa2a`, one CSS rule giving `.icon` an explicit 1.25rem size (`css/components.css`). Automated: new suite `defm01` (24 checks, Chromium and WebKit) passed in run #61; with the fix overridden, WebKit drew the icon at 0 × 0, reproducing the defect. Manual: re-test in Safari by Jada Rivera, 5 / 5 steps passed (below). |
+| Not caught by automation | All automated browser tests ran in Chromium only until the `defm01` suite added WebKit. |
+
+## DEF-M-01 regression re-test in Safari (Pass)
+
+Executed by Jada Rivera on 9 December 2026 (shortly after midnight, Eastern Time) on the same MacBook Air and
+Safari 27.2, with the demonstration package `musecafe-demo-mac` from run #61 (commit `898fa2a`, which contains the
+fix), started with **Start fresh** after the previous launcher was closed. Screenshots in `regression-defm01/`
+(cropped to the page; re-encoded without metadata; no personal information visible).
+
+| Step | Action | Expected | Observed | Evidence | Result |
+|---|---|---|---|---|---|
+| R-0 | Home page, wide window (baseline) | Normal header links | Header with Menu and Sign in links | `R-00` | Pass |
+| R-1 | Sign-in page, narrow window | Button shows three lines | Round button with the three-line icon | `R-01` | Pass |
+| R-2 | Click the button | Menu opens with Menu and Sign in; icon becomes X | Menu panel with "Menu" and "Sign in"; X icon | `R-02` | Pass |
+| R-3 | Click the X | Menu closes; three lines back | Reported by the tester; no separate screenshot (the three-line icon is shown again in `R-04A`/`R-04B`) | – | Pass (reported) |
+| R-4 | Home page and Menu page, narrow window | Three lines on both | Three-line icon on the Menu page and the home page; home page menu opens with X | `R-04A`, `R-04B` (2) | Pass |
+| R-5 | Widen the window | Normal header links return | Menu page with the full header (Menu, Sign in) | `R-05` | Pass |
+
+Result: **5 of 5 steps passed** (R-3 by the tester's report). DEF-M-01 is closed.
 
 ## Screenshots and privacy
 
-The 31 screenshots are in `screenshots/` in their original order (WebP). Before publishing:
+The 31 screenshots of the first session are in `screenshots/` in their original order (WebP); the 7 re-test screenshots are in `regression-defm01/`. Before publishing:
 
 * `08`: the Mac's **serial number** was covered.
 * `07`: the account name, computer name and folder paths (title bar, login lines, "Folder:" and database path)
