@@ -189,10 +189,20 @@ try {
         `${errors.length} field errors; focus on ${focused}; still on ${path(page)}`, errors.length >= 5 && focused === "register-first-name" && path(page).startsWith("/login.html"));
     await shot(page, "M-01-step-1-empty-form-errors");
     await register(page, "Casey", "Morgan", email, password);
-    await page.waitForURL(`${BASE}/dashboard.html`);
+    await page.waitForURL((u) => !u.pathname.startsWith("/login"));
+    const landed = path(page);
+    await page.waitForSelector(".site-nav__greeting");
+    const autoGreeting = await text(page, ".site-nav__greeting");
+    if (landed !== "/dashboard.html") {
+        console.log(`DISCREPANCY | M-01.2 | script expects the dashboard after registration; the application returned to ${landed}, ` +
+            "the page where Sign in was clicked (designed return-to-page behaviour, see TC-03). The dashboard was then opened from the header.");
+        await navTo(page, "Dashboard");
+        await page.waitForURL(`${BASE}/dashboard.html`);
+    }
+    await page.waitForSelector("#dashboard-title");
     const welcome = await text(page, "#dashboard-title");
-    step("M-01.2", "Register with valid details", `Casey Morgan, ${email}, password ${password}`, "signed in automatically; \"Welcome back, Casey\"",
-        `${path(page)}, "${welcome}"`, welcome === "Welcome back, Casey");
+    step("M-01.2", "Register with valid details", `Casey Morgan, ${email}, password ${password}`, "signed in automatically; \"Welcome back, Casey\" on the dashboard",
+        `signed in automatically ("${autoGreeting}") and returned to ${landed}; dashboard shows "${welcome}"`, autoGreeting === "Hello, Casey Morgan" && welcome === "Welcome back, Casey");
     await signOut(page);
     const signedOut = await page.getByText("You have signed out of Muse Café.").isVisible();
     step("M-01.3", "Sign out", "", "\"You have signed out of Muse Café.\"", signedOut ? "notice shown" : "notice missing", signedOut);
