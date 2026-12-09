@@ -84,7 +84,7 @@ jobs:
       - name: Install Playwright 1.63.0 with Chromium (not saved to the repository)
         run: |
           npm install --no-save --no-package-lock --no-audit --no-fund playwright@1.63.0
-          npx playwright install --with-deps chromium
+          npx playwright install --with-deps chromium webkit # WebKit: Safari's engine, for the DEF-M-01 regression suite
 
       - name: Build the executable jar (also puts the H2 jar in ~/.m2, which the browser runner needs)
         run: mvn -B --no-transfer-progress -DskipTests package

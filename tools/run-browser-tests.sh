@@ -3,7 +3,8 @@
 #
 #   tools/run-browser-tests.sh            # all suites
 #   tools/run-browser-tests.sh journey    # one or more suites by name (journey, site-audit, auth-dashboard,
-#                                         # menu, cart, checkout, orders, coverage-gaps, lifecycle, demo, supplementary)
+#                                         # menu, cart, checkout, orders, coverage-gaps, lifecycle, demo, supplementary,
+#                                         # defm01)
 #
 # "demo" is the scripted prototype demonstration (docs/DELIVERABLE-5-PROTOTYPE-DEMO.md). It runs first, on the
 # untouched sample menu (other suites change item availability), and changes only its own customer's data.
@@ -22,7 +23,7 @@ PORT="${PORT:-18080}"
 OUT="target/browser-tests"
 SUITES=("$@")
 if [ ${#SUITES[@]} -eq 0 ]; then
-    SUITES=(demo journey site-audit auth-dashboard menu cart checkout orders coverage-gaps lifecycle supplementary)
+    SUITES=(demo journey site-audit auth-dashboard menu cart checkout orders coverage-gaps lifecycle supplementary defm01)
 fi
 
 H2_JAR="$(ls ~/.m2/repository/com/h2database/h2/*/h2-*.jar 2>/dev/null | grep -v sources | sort | tail -1)"

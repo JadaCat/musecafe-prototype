@@ -121,6 +121,14 @@
     cursor: pointer;
 }
 
+/* DEF-M-01: icons drawn by ui/dom.js icon() have no width/height attributes. Without an explicit size Safari
+   (WebKit) collapses the SVG to nothing inside the flex button, so the menu button looked empty at narrow widths. */
+.icon {
+    flex: none;
+    width: 1.25rem;
+    height: 1.25rem;
+}
+
 .icon-btn:focus-visible {
     outline: none;
     box-shadow: var(--shadow-focus);
