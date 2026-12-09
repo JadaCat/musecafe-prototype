@@ -466,4 +466,4 @@ These are documented in [`test-evidence/known-limitations.md`](test-evidence/kno
 
 This journey map reflects the prototype at commit `66ba1bd` on `phase-3-frontend`. It describes implemented and
 automatically verified behaviour. The six optional manual test scripts (M-01 to M-06) have not been executed, and
-no manual observations are reported here.
+no manual observations are reported here. *(Update, Milestone 6, 2026-12-09: the six scripts were executed by automated browser execution in GitHub Actions run #52, 6 of 6 passed; see [`test-evidence/supplementary/`](test-evidence/supplementary/README.md). They remain supplementary to TC-01–TC-20, and no test has been executed manually.)*

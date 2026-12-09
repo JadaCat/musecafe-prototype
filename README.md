@@ -85,7 +85,7 @@ it once on a throwaway database to check it, and uploads it. That package runs t
 only; see [`docs/DELIVERABLE-5-PROTOTYPE-DEMO.md`](docs/DELIVERABLE-5-PROTOTYPE-DEMO.md#3-environment-and-startup-instructions).
 
 The Playwright browser tests (`src/test/browser/`: the scripted demonstration, the full customer journey, a whole-site
-audit, the F2–F6 page suites, and the Milestone 5 coverage-gap and lifecycle suites) run locally against the packaged application on a
+audit, the F2–F6 page suites, the Milestone 5 coverage-gap and lifecycle suites, and the supplementary scenarios M-01–M-06) run locally against the packaged application on a
 throwaway database. They need Playwright with Chromium:
 
 ```bash
