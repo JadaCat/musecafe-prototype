@@ -162,7 +162,9 @@ const watch = (page) => {
         if (res.status() >= 400) responses4xx.push(`${res.status()} ${res.request().method()} ${new URL(res.url()).pathname} during ${current || "set-up"}`);
     });
     page.on("pageerror", (e) => problems.push(`pageerror: ${e.message}`));
-    page.on("console", (m) => { if (m.type() === "error" && !/status of (401|404|409)\b/.test(m.text())) problems.push(`console: ${m.text()}`); });
+    // Chromium logs every non-2xx response as "Failed to load resource". The 4xx answers the scripted negative steps
+    // expect (wrong password 401, duplicate e-mail 400, expired session 401) are listed separately below.
+    page.on("console", (m) => { if (m.type() === "error" && !/^Failed to load resource: the server responded with a status of (400|401|404|409)\b/.test(m.text())) problems.push(`console: ${m.text()}`); });
 };
 const begin = (id, title) => { current = id; scenario[id] = { title, start: results.length }; console.log(`\n=== ${id} ${title} ===`); };
 
