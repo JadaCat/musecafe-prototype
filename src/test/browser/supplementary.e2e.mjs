@@ -65,7 +65,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const path = (page) => { const u = new URL(page.url()); return u.pathname + u.search; };
 const text = async (page, sel) => ((await page.textContent(sel)) ?? "").trim();
 const overflow = (page) => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
-const cents = (s) => Math.round(Number(String(s).replace(/[$,]/g, "")) * 100);
+const cents = (s) => Math.round(Number((String(s).match(/-?[\d,]*\.?\d+/) ?? ["NaN"])[0].replace(/,/g, "")) * 100);
 
 let app = null;
 async function startApp(tag, session = "PT30M") {
@@ -156,7 +156,11 @@ rmSync(DIR, { recursive: true, force: true });
 mkdirSync(DIR, { recursive: true });
 const browser = await chromium.launch();
 const problems = [];
+const responses4xx = [];
 const watch = (page) => {
+    page.on("response", (res) => {
+        if (res.status() >= 400) responses4xx.push(`${res.status()} ${res.request().method()} ${new URL(res.url()).pathname} during ${current || "set-up"}`);
+    });
     page.on("pageerror", (e) => problems.push(`pageerror: ${e.message}`));
     page.on("console", (m) => { if (m.type() === "error" && !/status of (401|404|409)\b/.test(m.text())) problems.push(`console: ${m.text()}`); });
 };
@@ -504,6 +508,7 @@ try {
     await context.close();
 
     current = "";
+    console.log(`HTTP 4xx responses seen: ${responses4xx.join(" | ") || "none"}`);
     check("No JavaScript errors or unexpected console errors", problems.length === 0, problems.join(" | "));
 } catch (e) {
     check(`Scenario ${current || "set-up"} stopped with an error`, false, e.message.split("\n")[0]);
