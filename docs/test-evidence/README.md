@@ -13,7 +13,8 @@ on 2026-11-24, branch `phase-3-frontend`. There are two executions:
 | [`automated-test-results.md`](automated-test-results.md) | Per-suite counts (tests, passed, failed, skipped) with log links |
 | [`functional-test-results.md`](functional-test-results.md) | **The 20 test cases:** objective, preconditions, procedure, expected and actual results, status, evidence, execution type |
 | [`known-limitations.md`](known-limitations.md) | Defect DEF-T2-01 (resolved: observation, root cause, correction, verification), known limitations L-01–L-10, test-coverage limitations C-01–C-06 |
-| [`manual-test-checklist.md`](manual-test-checklist.md) | Six manual scripts (M-01–M-06) with blank fields for a human tester; **not executed** |
+| [`manual-test-checklist.md`](manual-test-checklist.md) | Six scenario scripts (M-01–M-06) as originally written, with blank forms |
+| [`supplementary/`](supplementary/README.md) | **Milestone 6:** the six scenarios executed by automated browser execution (run #52, 6/6 passed), step results, screenshots |
 | `logs/` | Execution output (see below) |
 | `screenshots/` | 27 screenshots named by test ID, reduced in size for the repository |
 

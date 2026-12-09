@@ -171,7 +171,7 @@ Six cases also have manual scripts in [`test-evidence/manual-test-checklist.md`]
 * M-06 complete journey.
 
 They are optional supplementary verification for a human tester, and their status is **Not Executed**: no manual test
-results are claimed in this report.
+results are claimed in this report. *(Update, Milestone 6, 2026-12-09: the six scripts were executed by automated browser execution in GitHub Actions run #52, 6 of 6 passed; see [`test-evidence/supplementary/`](test-evidence/supplementary/README.md). They remain supplementary to TC-01–TC-20, and no test has been executed manually.)*
 
 ## 4. Functional test cases
 
@@ -568,7 +568,7 @@ Full details are in [`test-evidence/known-limitations.md`](test-evidence/known-l
 
 | ID | Limitation |
 |---|---|
-| C-01 | **Manual scripts not executed:** M-01 to M-06 are available but have no recorded results |
+| C-01 | **Manual scripts not executed:** M-01 to M-06 are available but have no recorded results (2026-12-09: executed automatically in run #52, 6/6 passed; see `test-evidence/supplementary/`) |
 | C-02 | **Accessibility** is verified by automated rules and design-token contrast, not with screen-reader software |
 | C-03 | **Simulated failures:** network and server failures in browser tests use request interception |
 | C-04 | **Some set-up is done in the throwaway database:** unavailable items and staff roles |

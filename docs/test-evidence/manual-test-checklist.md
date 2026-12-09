@@ -1,5 +1,10 @@
 # Manual test checklist (Milestone 5)
 
+> **Execution record (Milestone 6, 2026-12-09).** These six scripts were executed step by step by automated
+> browser execution (Playwright, Chromium) in GitHub Actions run #52: 6 of 6 scenarios passed. Results, one recorded
+> script discrepancy (M-01 step 2) and screenshots are in [`supplementary/`](supplementary/README.md). No script has
+> been executed manually by a person. The blank forms below are kept as originally written.
+
 Six short scripts for a **human tester**: M-01 to M-06, about 30–40 minutes in total.
 
 **Status: not yet executed.** Every result field below is intentionally blank. Fill them in yourself as you test;

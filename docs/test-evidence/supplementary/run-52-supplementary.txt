@@ -1,0 +1,100 @@
+=== Set-up ===
+SETUP | date 2026-12-09T00:32:40.386Z | browser Chromium 153.0.8010.12 (Playwright, headless) | OS Linux 7.0.0-1020-azure | commit 24a273d | database jdbc:h2:file:/home/runner/work/musecafe-prototype/musecafe-prototype/target/browser-tests-supplementary/musecafe (throwaway) | port 18082
+PASS  Set-up: the home page opens with three menu items
+=== M-01 Registration and login (TC-01, TC-02) ===
+PASS  M-01.1: Create account with every field empty  (5 field errors; focus on register-first-name; still on /login.html?next=%2F)
+STEP | M-01.1 | Create account with every field empty | input: (all fields empty) | expected: an error on each required field; focus on the first field; no account | observed: 5 field errors; focus on register-first-name; still on /login.html?next=%2F | PASS
+SCREENSHOT | M-01-step-1-empty-form-errors.jpg
+DISCREPANCY | M-01.2 | script expects the dashboard after registration; the application returned to /, the page where Sign in was clicked (designed return-to-page behaviour, see TC-03). The dashboard was then opened from the header.
+PASS  M-01.2: Register with valid details  (signed in automatically ("Hello, Casey Morgan") and returned to /; dashboard shows "Welcome back, Casey")
+STEP | M-01.2 | Register with valid details | input: Casey Morgan, scenario-1796776366676@example.com, password coffee1234 | expected: signed in automatically; "Welcome back, Casey" on the dashboard | observed: signed in automatically ("Hello, Casey Morgan") and returned to /; dashboard shows "Welcome back, Casey" | PASS
+PASS  M-01.3: Sign out  (notice shown)
+STEP | M-01.3 | Sign out | input: - | expected: "You have signed out of Muse Café." | observed: notice shown | PASS
+PASS  M-01.4: Sign in with a wrong password  (We couldn't sign you in  That e-mail and password don't match an account. Check them and try again.; password box empty)
+STEP | M-01.4 | Sign in with a wrong password | input: scenario-1796776366676@example.com / wrong-password | expected: "That e-mail and password don't match an account…"; password box emptied | observed: We couldn't sign you in  That e-mail and password don't match an account. Check them and try again.; password box empty | PASS
+SCREENSHOT | M-01-step-4-wrong-password.jpg
+PASS  M-01.5: Sign in with the correct password  (/dashboard.html, "Hello, Casey Morgan")
+STEP | M-01.5 | Sign in with the correct password | input: scenario-1796776366676@example.com / coffee1234 | expected: dashboard; header "Hello, Casey Morgan" | observed: /dashboard.html, "Hello, Casey Morgan" | PASS
+PASS  M-01.6: Register the same e-mail again in capitals  (An account with this e-mail already exists. Sign in instead, or use another e-mail.; still on /login.html?signedout=1)
+STEP | M-01.6 | Register the same e-mail again in capitals | input: SCENARIO-1796776366676@EXAMPLE.COM | expected: "An account with this e-mail already exists…"; no second account | observed: An account with this e-mail already exists. Sign in instead, or use another e-mail.; still on /login.html?signedout=1 | PASS
+SCREENSHOT | M-01-step-6-duplicate-email.jpg
+=== M-02 Session expiration (TC-03) ===
+NOTE | M-02 | application restarted on the same database with musecafe.session.duration=PT20S (script: PT2M)
+PASS  M-02.1: After the restart, sign in and open Orders  (/orders.html, "No orders yet")
+STEP | M-02.1 | After the restart, sign in and open Orders | input: scenario-1796776366676@example.com (account kept from M-01) | expected: order history opens ("No orders yet") | observed: /orders.html, "No orders yet" | PASS
+PASS  M-02.2: Leave the site untouched past the session lifetime  (idle 23 s, no sign-out)
+STEP | M-02.2 | Leave the site untouched past the session lifetime | input: wait 23 s (session 20 s) | expected: - | observed: idle 23 s, no sign-out | PASS
+PASS  M-02.3: Click Dashboard  (/login.html?next=%2Fdashboard.html&expired=1; notice shown)
+STEP | M-02.3 | Click Dashboard | input: - | expected: sign-in page with "Your session has ended" | observed: /login.html?next=%2Fdashboard.html&expired=1; notice shown | PASS
+SCREENSHOT | M-02-step-3-session-ended.jpg
+PASS  M-02.4: Sign in again  (/dashboard.html)
+STEP | M-02.4 | Sign in again | input: scenario-1796776366676@example.com / coffee1234 | expected: returns to the requested page | observed: /dashboard.html | PASS
+=== M-03 Successful checkout (TC-08, TC-09, TC-10) ===
+PASS  M-03.1: Open the empty cart  (disabled true; reason "Your cart is empty. Add something from the menu to check out.")
+STEP | M-03.1 | Open the empty cart | input: - | expected: "Your cart is empty"; Go to checkout disabled with a reason | observed: disabled true; reason "Your cart is empty. Add something from the menu to check out." | PASS
+SCREENSHOT | M-03-step-1-empty-cart.jpg
+PASS  M-03.2: Add two different items and open the cart  (Espresso 1×$3.00 each=$3.00; Butter Croissant 1×$3.50 each=$3.50; subtotal $6.50)
+STEP | M-03.2 | Add two different items and open the cart | input: Espresso, Butter Croissant | expected: both listed with prices; subtotal = sum of line totals | observed: Espresso 1×$3.00 each=$3.00; Butter Croissant 1×$3.50 each=$3.50; subtotal $6.50 | PASS
+PASS  M-03.3: Press + on Espresso, then Go to checkout  (Espresso ×2; Butter Croissant ×1; total $9.50 (cart $9.50))
+STEP | M-03.3 | Press + on Espresso, then Go to checkout | input: Espresso quantity 1 → 2 | expected: checkout lists the same items, quantities and total | observed: Espresso ×2; Butter Croissant ×1; total $9.50 (cart $9.50) | PASS
+PASS  M-03.4: Look at the Payment section  (payment-tok_visa, payment-tok_decline, payment-tok_error; "Payments are simulated" notice shown; card fields 0)
+STEP | M-03.4 | Look at the Payment section | input: - | expected: three simulated options; no card-number field | observed: payment-tok_visa, payment-tok_decline, payment-tok_error; "Payments are simulated" notice shown; card fields 0 | PASS
+SCREENSHOT | M-03-step-4-payment-options.jpg
+PASS  M-03.5: Choose Approved payment and Place order once  ("Thank you, your order is confirmed"; MC-ORD-20261209-F5E9A018; receipt MC-20261209-9F73608D; 2 item lines; total $9.50)
+STEP | M-03.5 | Choose Approved payment and Place order once | input: Approved payment (tok_visa) | expected: "Thank you, your order is confirmed" with order number, receipt, items and total | observed: "Thank you, your order is confirmed"; MC-ORD-20261209-F5E9A018; receipt MC-20261209-9F73608D; 2 item lines; total $9.50 | PASS
+SCREENSHOT | M-03-step-5-confirmation.jpg
+PASS  M-03.6: Open Orders  (MC-ORD-20261209-F5E9A018 Paid / Completed, $9.50, MC-20261209-9F73608D)
+STEP | M-03.6 | Open Orders | input: - | expected: the same order as Paid / Completed with the same total and receipt | observed: MC-ORD-20261209-F5E9A018 Paid / Completed, $9.50, MC-20261209-9F73608D | PASS
+SCREENSHOT | M-03-step-6-order-history.jpg
+=== M-04 Declined payment and retry (TC-11) ===
+PASS  M-04.1: Choose Declined payment and Place order  ("Your payment was declined"; MC-ORD-20261209-A9EFDF19; receipt field "Issued once the order is paid"; retry form shown)
+STEP | M-04.1 | Choose Declined payment and Place order | input: Cappuccino ×1, Declined payment (tok_decline) | expected: "Your payment was declined"; order saved; receipt issued once paid; payment form shown | observed: "Your payment was declined"; MC-ORD-20261209-A9EFDF19; receipt field "Issued once the order is paid"; retry form shown | PASS
+SCREENSHOT | M-04-step-1-declined.jpg
+PASS  M-04.2: Choose Approved payment and Try payment again  (MC-ORD-20261209-A9EFDF19; receipt MC-20261209-27671873)
+STEP | M-04.2 | Choose Approved payment and Try payment again | input: Approved payment (tok_visa) | expected: order confirmed with the same order number and a receipt | observed: MC-ORD-20261209-A9EFDF19; receipt MC-20261209-27671873 | PASS
+SCREENSHOT | M-04-step-2-retry-confirmed.jpg
+PASS  M-04.3: Open Orders  (1 row(s) for MC-ORD-20261209-A9EFDF19: Paid; 2 orders in total)
+STEP | M-04.3 | Open Orders | input: - | expected: only one order for this purchase, Paid | observed: 1 row(s) for MC-ORD-20261209-A9EFDF19: Paid; 2 orders in total | PASS
+=== M-05 Unknown payment outcome (TC-12) ===
+PASS  M-05.1: Choose Unknown payment outcome and Place order  ("We're waiting to hear about your payment"; Payment being confirmed  The payment processor hasn't told us whether your payment went through, so we won't try again automatically and you should not pay twice. In this prototype, pending payments are resolved by Muse Café staff, which isn't available through the website yet. You can check this order's status at any time.)
+STEP | M-05.1 | Choose Unknown payment outcome and Place order | input: Flat White ×1, Unknown payment outcome (tok_error) | expected: "We're waiting to hear about your payment"; do not pay twice; staff resolution not available in this prototype | observed: "We're waiting to hear about your payment"; Payment being confirmed  The payment processor hasn't told us whether your payment went through, so we won't try again automatically and you should not pay twice. In this prototype, pending payments are resolved by Muse Café staff, which isn't available through the website yet. You can check this order's status at any time. | PASS
+SCREENSHOT | M-05-step-1-pending.jpg
+PASS  M-05.2: Look for a way to pay again  (retry controls 0)
+STEP | M-05.2 | Look for a way to pay again | input: - | expected: no payment form and no Try payment again | observed: retry controls 0 | PASS
+PASS  M-05.3: Click Check status again  (status "Payment pending")
+STEP | M-05.3 | Click Check status again | input: - | expected: still shows the payment as pending | observed: status "Payment pending" | PASS
+PASS  M-05.4: Open Orders  (Payment pending; note "We're waiting to hear whether the payment went through. Please don't pay again.")
+STEP | M-05.4 | Open Orders | input: - | expected: "Payment pending" with "Please don't pay again" | observed: Payment pending; note "We're waiting to hear whether the payment went through. Please don't pay again." | PASS
+SCREENSHOT | M-05-step-4-orders-pending.jpg
+=== M-06 Complete customer journey (TC-20) ===
+NOTE | M-06 | fresh database: application stopped, database folder deleted, application started again
+PASS  M-06.1: Register a new account from the home page  ("Welcome back, Jordan"; empty cart true; no orders true)
+STEP | M-06.1 | Register a new account from the home page | input: Jordan Lee, journey-1796776366676@example.com | expected: dashboard greets; empty cart; "No orders yet" | observed: "Welcome back, Jordan"; empty cart true; no orders true | PASS
+PASS  M-06.2: Filter by Bakery, then All items; add three items  (filter → Bakery; all → 4 categories; page not reloaded true; last notice "Added to cartAvocado Toast was added to your cart. You now have 3 items.View cart")
+STEP | M-06.2 | Filter by Bakery, then All items; add three items | input: Butter Croissant, Cappuccino, Avocado Toast | expected: only Bakery, without reloading; then everything; each addition confirmed | observed: filter → Bakery; all → 4 categories; page not reloaded true; last notice "Added to cartAvocado Toast was added to your cart. You now have 3 items.View cart" | PASS
+PASS  M-06.3: Type 3 in the Cappuccino quantity box and press Enter  (Cappuccino 3 × $4.50 each = $13.50; "Cart updatedCappuccino quantity updated to 3. Your cart now has 5 items."; subtotal $25.50)
+STEP | M-06.3 | Type 3 in the Cappuccino quantity box and press Enter | input: 3 | expected: quantity and totals update; change confirmed | observed: Cappuccino 3 × $4.50 each = $13.50; "Cart updatedCappuccino quantity updated to 3. Your cart now has 5 items."; subtotal $25.50 | PASS
+SCREENSHOT | M-06-step-3-cart-typed-quantity.jpg
+PASS  M-06.4: Go to checkout, Approved payment, Place order  (MC-ORD-20261209-EFEF8387; receipt MC-20261209-182D2BB0; 3 items; total $25.50)
+STEP | M-06.4 | Go to checkout, Approved payment, Place order | input: Approved payment (tok_visa) | expected: order number, receipt number, items and total | observed: MC-ORD-20261209-EFEF8387; receipt MC-20261209-182D2BB0; 3 items; total $25.50 | PASS
+PASS  M-06.5: Open Orders, then View order  (MC-ORD-20261209-EFEF8387; MC-20261209-182D2BB0; $25.50)
+STEP | M-06.5 | Open Orders, then View order | input: - | expected: the same order details and receipt | observed: MC-ORD-20261209-EFEF8387; MC-20261209-182D2BB0; $25.50 | PASS
+SCREENSHOT | M-06-step-5-view-order.jpg
+PASS  M-06.6: Open Dashboard  (recent MC-ORD-20261209-EFEF8387; cart empty true)
+STEP | M-06.6 | Open Dashboard | input: - | expected: the order under Recent orders; the cart is empty | observed: recent MC-ORD-20261209-EFEF8387; cart empty true | PASS
+SCREENSHOT | M-06-step-6-dashboard.jpg
+PASS  M-06.7: Sign out, sign in again, open Orders  (MC-ORD-20261209-EFEF8387 Paid, $25.50, MC-20261209-182D2BB0)
+STEP | M-06.7 | Sign out, sign in again, open Orders | input: journey-1796776366676@example.com / coffee1234 | expected: the order is still there, unchanged | observed: MC-ORD-20261209-EFEF8387 Paid, $25.50, MC-20261209-182D2BB0 | PASS
+SCREENSHOT | M-06-step-8-phone-order-history.jpg
+PASS  M-06.8: Repeat steps 2–6 briefly at phone width  (order MC-ORD-20261209-76B78C5A placed; horizontal overflow on no page)
+STEP | M-06.8 | Repeat steps 2–6 briefly at phone width | input: 390 × 844 viewport; Espresso, Approved payment | expected: everything usable; no sideways scrolling | observed: order MC-ORD-20261209-76B78C5A placed; horizontal overflow on no page | PASS
+HTTP 4xx responses seen: 401 POST /api/auth/login during M-01 | 400 POST /api/accounts during M-01 | 401 GET /api/dashboard during M-02 | 401 GET /api/dashboard during M-02
+PASS  No JavaScript errors or unexpected console errors
+=== Scenario summary ===
+SCENARIO | M-01 | Registration and login (TC-01, TC-02) | 6/6 steps | PASS
+SCENARIO | M-02 | Session expiration (TC-03) | 4/4 steps | PASS
+SCENARIO | M-03 | Successful checkout (TC-08, TC-09, TC-10) | 6/6 steps | PASS
+SCENARIO | M-04 | Declined payment and retry (TC-11) | 3/3 steps | PASS
+SCENARIO | M-05 | Unknown payment outcome (TC-12) | 4/4 steps | PASS
+SCENARIO | M-06 | Complete customer journey (TC-20) | 8/8 steps | PASS
+33/33 checks passed
